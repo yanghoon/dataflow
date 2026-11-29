@@ -70,7 +70,7 @@ jobs:
             echo "::error::system_type 이 잘못되었다: $SYSTEM_TYPE"
             exit 2
           fi
-          # run.sh 는 pipeline/.env 를 읽어 환경 변수를 덮는다. 러너에 남은 .env 가 우선순위를 깨지 않게 막는다
+          # run.sh 는 pipeline/.env 를 읽어 셸에 없는 키를 채운다. 러너에 남은 .env 가 값을 섞지 않게 막는다
           if [ -f pipeline/.env ]; then
             echo "::error::러너 작업 폴더에 lakehouse/pipeline/.env 가 있다. 지우고 다시 실행한다"
             exit 2

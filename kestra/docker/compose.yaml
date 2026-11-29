@@ -1,0 +1,59 @@
+# Kestra 변환(Lakehouse silver → gold → 검사) 로컬 스택. 수집 스택(kestra/ingest)과 따로 띄운다.
+#
+#   duckdb-init(한 번 실행) ─▶ duckdb/dist/  CLI + 확장(있으면 받지 않는다)
+#   kestra(:18080, 공식 이미지 그대로) ── /opt/duckdb/duckdb, /root/.duckdb/extensions 로 dist/ 를 읽는다
+#                                     └─ /git/current/lakehouse(../../lakehouse) 의 pipeline/run.sh 를 실행한다(k8s git-sync 와 같은 경로)
+#
+# - 흐름은 ../flows 를 파일 감시로 반영한다. 파일 이름은 main_<namespace>.<id>.yml(첫 "_" 앞 = 테넌트).
+# - 메타DB는 H2(server local)다. 로컬 시험용이고, 볼륨을 지우면 실행 이력도 사라진다.
+# - 연결 정보: Namespace 파일 dataflow.transform › config/lakehouse.env(키 목록은 ../flows/transform/lakehouse.env.example). 없으면 로컬 디스크(s3-local)로 돈다.
+# - 에어갭: duckdb/dist/ 를 미리 옮겨 두면 duckdb-init 이 망에 접속하지 않는다(duckdb/init.sh).
+
+name: kestra-transform
+
+services:
+  duckdb-init:
+    image: docker.io/kestra/kestra:v2.0.9   # kestra 와 같은 이미지(glibc 가 같다)
+    user: root
+    entrypoint: ["bash", "/duckdb/init.sh"]
+    environment:
+      DUCKDB_VERSION: "${DUCKDB_VERSION:-2.0.0}"
+      DUCKDB_EXTENSIONS: "${DUCKDB_EXTENSIONS:-httpfs postgres}"
+    volumes:
+      - ./duckdb:/duckdb
+      - ./duckdb/dist/extensions:/root/.duckdb/extensions
+
+  kestra:
+    image: docker.io/kestra/kestra:v2.0.9
+    command: server local
+    user: root   # 확장 경로가 /root/.duckdb 다. 다른 사용자로 돌리면 그 사용자의 $HOME 에 마운트한다
+    environment:
+      KESTRA_CONFIGURATION: |
+        kestra:
+          server:
+            basic-auth:
+              username: admin@example.com
+              password: Kestra1234
+          tutorial-flows:
+            enabled: false
+          url: http://localhost:18080/
+        micronaut:
+          io:
+            watch:
+              enabled: true
+              paths:
+                - /app/flows
+    ports:
+      - "18080:8080"
+    volumes:
+      - kestra-data:/app/storage
+      - ../flows:/app/flows:ro
+      - ./duckdb/dist/bin:/opt/duckdb:ro
+      - ./duckdb/dist/extensions:/root/.duckdb/extensions:ro
+      - ../../lakehouse:/git/current/lakehouse   # s3-local 에 쓰므로 읽기 전용이 아니다
+    depends_on:
+      duckdb-init:
+        condition: service_completed_successfully
+
+volumes:
+  kestra-data:
