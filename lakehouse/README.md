@@ -4,7 +4,7 @@
 
 S3 파일 저장소와 그 위에서 도는 SQL 변환을 함께 둔다. `source/`의 시험용 원본을 기준으로 브론즈, 실버, 골드를 차례로 만들고, 여러 수집 경로(Kestra, Airbyte 등)를 시험할 때도 같은 원본을 쓴다.
 로컬 디스크에서 DuckDB CLI로 SQL을 검증하고, 서버에서는 같은 SQL로 S3의 파일을 읽는다. Kestra는 이 SQL을 DuckDB로 호출한다.
-**상태: 로컬 디스크에서 2~6을 실행해 검증 10개가 모두 통과했다(2026-11-17, DuckDB 2.0.0, 2는 원본 주소에서 직접 읽어 약 30초).** S3는 임시 versitygw(`s3://local`)에서 4~6을 두 번 연속 실행해 통과했고, 결과가 로컬과 같았다. Kestra 호출은 아직 실행하지 않았다.
+**상태: 로컬 디스크에서 2~6을 실행해 검증 10개가 모두 통과했다(2026-11-17, DuckDB 2.0.0, 2는 원본 주소에서 직접 읽어 약 30초).** S3는 임시 versitygw(`s3://local`)에서 4~6을 두 번 연속 실행해 통과했고, 결과가 로컬과 같았다. Kestra(로컬 compose)에서는 `jaffle_shop` 정기 실행(4~6)이 통과했다(2026-11-29, [ADR lakehouse/0007](../docs/adr/lakehouse/0007-kestra-transform-duckdb-cli-mount.md)).
 
 Hive에서 비롯된, S3 파일 기반 데이터 레이크의 기본 폴더 구조를 따른다. `키=값` 폴더는 DuckDB, Spark, Trino가 파티션 열로 읽고, 조건이 있으면 그 폴더만 읽는다.
 
@@ -46,7 +46,7 @@ cp pipeline/.env.example pipeline/.env    # 처음 한 번. 값은 pipeline/.env
 P=pipeline/jaffle_shop
 ```
 
-`pipeline/run.sh`는 `pipeline/.env`를 읽고 `INIT_FILES`(기본 `pipeline/_init/base.sql`)를 먼저 읽은 뒤, 받은 SQL 파일을 받은 순서대로 실행한다.
+`pipeline/run.sh`는 `ENV_FILE`(기본: 스크립트 옆의 `pipeline/.env`)을 읽고 `INIT_FILES`(기본 `pipeline/_init/base.sql`)를 먼저 읽은 뒤, 받은 SQL 파일을 받은 순서대로 실행한다. 같은 키가 셸에 있으면 셸 값이 이긴다(`START_DAY=2019-09-13 pipeline/run.sh …`). `ENV_FILE`의 상대 경로는 호출한 폴더 기준이다.
 
 ## 2. 소스 만들기 (`_sample/00_source.sql`)
 
@@ -201,6 +201,7 @@ pipeline/run.sh pipeline/jaffle_shop/*.sql
 ```
 
 - GitHub Actions(self-hosted 러너)로 수동·스케줄 실행하는 방법: [docs/github-actions.md](docs/github-actions.md).
+- Kestra로 실행하는 방법: [kestra/docker/README.md](../kestra/docker/README.md). Kestra는 `pipeline/.env` 대신 Namespace 파일 `config/lakehouse.env`를 읽는다.
 - 인증은 `TEMPORARY SECRET`이라 프로세스가 끝나면 사라진다. 에어갭에서는 httpfs 확장을 미리 넣어 둔다.
 - 로컬 S3 서버에서 버킷 `local`이 `s3-local/` 폴더를 가리키게 하면(예: versitygw posix의 루트 아래 `local`로 `s3-local/`을 마운트), Kestra와 Airbyte(S3 목적지)가 `s3://local`에 쓴 파일이 이 폴더에 그대로 보이고 로컬 SQL도 그대로 읽는다. 아직 연결하지 않았다.
 

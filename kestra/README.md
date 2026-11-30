@@ -1,3 +1,17 @@
+# Kestra
+
+이 폴더에는 Kestra 스택 세 개가 있다. 스택마다 compose 파일이 따로 있고, 따로 띄운다.
+
+| 경로 | 스택 | 문서 |
+|---|---|---|
+| `docker/`, `flows/transform/` | Lakehouse 변환(silver → gold → 검사), :18080 | [docker/README.md](docker/README.md) |
+| `ingest/` | pull 수집(Gerrit, GHES CSV, PG) → bronze | [ingest/README.md](ingest/README.md) |
+| `compose.yaml`, `oauth2-proxy/`, `dex/`, `verify/`, `docs/` | OIDC 로그인 + 감사 로그 PoC | 이 파일의 아래 내용 |
+
+새 스택은 `docker/`(실행 환경)와 `flows/<용도>/`(흐름)로 나눈다(ADR lakehouse/0007). `ingest/`는 아직 이 구조로 옮기지 않았다.
+
+---
+
 # Kestra OSS — OIDC 로그인 + 감사 로그 검증
 
 **결론: 포크·확장 jar 없이, 업스트림 Kestra 바이너리(v2.0.9)에 설정만 바꿔서 OIDC 단일 로그인과 사용자 단위 감사 로그가 동작한다.**

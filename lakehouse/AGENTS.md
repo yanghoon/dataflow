@@ -9,6 +9,7 @@ S3 파일 레이크(bronze → silver → gold)와 그 위의 DuckDB SQL 파이�
 - macro 카탈로그를 고른 이유와 기각한 대안: `docs/adr/lakehouse/0002-pipeline-sql-catalog-macros.md`
 - DB 원천과 원천 기동: `docs/adr/lakehouse/0004-second-pipeline-mysql-employees.md`
 - GitHub Actions 정기 실행(System Type마다 호출 파일 `.github/workflows/lakehouse-<system_type>.yml`): `docs/github-actions.md`, `docs/adr/lakehouse/0006-github-actions-pipeline-per-system-type.md`
+- Kestra 실행(공식 이미지 + DuckDB CLI 마운트, Namespace 파일): `kestra/docker/README.md`, `docs/adr/lakehouse/0007-kestra-transform-duckdb-cli-mount.md`
 
 ADR 0002·0004·0005의 경로(`pipelines/_shared/…`, `<파이프라인>/_init.sql`)는 결정 당시의 기록이다. 지금 구조는 이 파일을 따른다.
 
@@ -18,7 +19,7 @@ ADR 0002·0004·0005의 경로(`pipelines/_shared/…`, `<파이프라인>/_init
 lakehouse/
   source/  s3-local/  build/          데이터(Git 제외). s3-local/ = 로컬 S3 버킷 local
   pipeline/                           코드는 모두 여기에 둔다
-    .env                              Git 제외. run.sh, ui.sh 가 읽는다
+    .env                              Git 제외. run.sh, ui.sh 가 읽는다(ENV_FILE 로 다른 파일을 줄 수 있다)
     .env.example                      Git 관리. 변수 이름과 기본값만 적는다(비밀 값 없음). cp 로 .env 를 만든다
     run.sh                            INIT_FILES 를 -cmd 로 읽은 뒤, 받은 SQL 파일을 받은 순서대로 실행한다
     ui.sh                             .env → INIT_FILES → _catalog/*/*.sql → DuckDB UI 서버(http://localhost:4213)
@@ -55,7 +56,8 @@ pipeline/ui.sh                                    # 조회용 DuckDB UI
 
 ## 초기화와 환경 변수
 
-- 환경 변수는 `pipeline/.env`에 둔다. 목록과 기본값은 `pipeline/.env.example`에만 적는다. 변수를 더하면 이 파일에 함께 적는다.
+- 환경 변수는 `pipeline/.env`에 둔다. 목록과 기본값은 `pipeline/.env.example`에만 적는다. 변수를 더하면 이 파일에 함께 적는다. Kestra가 쓰는 변수면 `kestra/flows/transform/lakehouse.env.example`에도 적는다.
+- `run.sh`, `ui.sh`는 `ENV_FILE`(기본: 스크립트 옆의 `.env`)을 읽는다. 셸에 값이 있는 키는 건너뛴다(셸 값이 이긴다). Kestra는 Namespace 파일 `config/lakehouse.env`를 task 폴더에 복사해 `ENV_FILE`로 넘긴다.
 - 초기화 파일은 `.env`의 `INIT_FILES`로 고른다. 공백으로 나눠 한 줄에 쓰고, 쓴 순서대로 읽는다. 값이 없으면 `pipeline/_init/base.sql` 하나만 읽는다. `run.sh`와 `ui.sh`가 같은 값을 쓴다.
 - 변환 SQL도 맨 앞에서 `.read pipeline/_init/base.sql`을 한다. 그래서 `duckdb < 파일`로 단독 실행해도 돈다. 두 번 읽어도 값이 바뀌지 않게 두 규칙을 지킨다.
   - 변수는 `base.sql`에서만 정한다. 환경마다 다른 값은 `.env`로 바꾼다. 다른 초기화 파일(`s3.sql` 등)은 secret과 `ATTACH`만 더한다. secret에 기본값을 넘기는 변수(`s3_region` 등)만 예외다.
