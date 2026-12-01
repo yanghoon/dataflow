@@ -13,7 +13,7 @@ lakehouse/
     bronze/employees/<표>/dt=YYYY-MM-DD/hr=00/<실행 시각>_<실행 ID>.csv
     silver/employees/employee_snapshot/dt=YYYY-MM-DD/hr=00/data_0.csv
     gold/employees/dept_payroll/dt=YYYY-MM-DD/data_0.csv
-  pipeline/_catalog/employees/{bronze,silver,gold}.sql   표 선언(bronze.employees.<표>() 등)
+  pipeline/_catalog/employees/{bronze,silver,gold}.sql   table 선언(view bronze.employees.<table> 등)
   pipeline/employees/
     20_silver_employee_snapshot.sql  30_gold_dept_payroll.sql  90_checks.sql
     _sample/_origin.sql                            MySQL 연결과 원천 표(00만 읽음)
@@ -135,7 +135,7 @@ rm -rf source/employees s3-local/*/employees    # 처음부터 다시 만들 때
 | `EMP_MYSQL_PORT` | `3306` | 원천 MySQL 포트(3306이 쓰이고 있을 때 바꾼다) |
 | `EMP_MYSQL_HOST`, `EMP_MYSQL_USER` | `127.0.0.1`, `reader` | 00번이 접속하는 곳과 계정 |
 | `EMP_MYSQL_PASSWORD`, `MYSQL_ROOT_PASSWORD` | 2장에서 만든다 | 읽기 계정, 컨테이너 root |
-| `SOURCE_ROOT`, `DATA_ROOT` | `source`, `s3-local` | 공통(`pipeline/_init/base.sql`) |
+| `SOURCE_ROOT`, `DATA_ROOT` | `../source`, `../s3-local`(`pipeline/` 기준) | 공통(`pipeline/_init/base.sql`) |
 
 ## 8. 두 번째 파이프라인이 준 영향
 

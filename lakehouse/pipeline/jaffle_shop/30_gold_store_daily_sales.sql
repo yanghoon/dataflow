@@ -1,13 +1,13 @@
 -- silver.jaffle_shop.order_lines(가장 늦은 스냅샷) → gold.jaffle_shop.store_daily_sales(dt = 주문 날짜)
 -- 매장 × 날짜를 집계한다. 금액 단위는 센트(원본과 같음).
 -- 합계는 BIGINT로 바꿔 쓴다(sum()은 HUGEINT를 돌려준다).
-.read pipeline/_init/base.sql
-.read pipeline/_catalog/jaffle_shop/silver.sql
+.read _init/base.sql
+.read _catalog/jaffle_shop/silver.sql
 -- 참조 테이블(층 · 읽기/쓰기 · 이름 · 쓰임)
---   silver  읽기  silver.jaffle_shop.order_lines_latest()    가장 늦은 스냅샷의 주문 품목
+--   silver  읽기  silver.jaffle_shop.order_lines    가장 늦은 스냅샷의 주문 품목
 --   gold    쓰기  lake_path('gold.jaffle_shop.store_daily_sales')  매장 × 주문 날짜(dt)
 
-CREATE TEMP TABLE s AS FROM silver.jaffle_shop.order_lines_latest();  -- 아래에서 여러 번 쓰므로 한 번만 읽는다
+CREATE TEMP TABLE s AS FROM silver.jaffle_shop.order_lines QUALIFY snapshot_at = max(snapshot_at) OVER ();  -- 아래에서 여러 번 쓰므로 한 번만 읽는다
 
 -- 주문 하나 = 한 행(실버는 품목 단위라 주문 금액이 품목 수만큼 반복된다)
 CREATE TEMP TABLE orders_d AS

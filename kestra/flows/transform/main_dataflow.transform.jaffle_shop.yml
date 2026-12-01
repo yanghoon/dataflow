@@ -29,7 +29,7 @@ tasks:
       # 연결 정보(S3_*, PG_*)는 Namespace 파일(config/lakehouse.env)에서 오고, 여기 같은 키를 쓰면 덮는다
       env: |
         # DATA_ROOT=s3://local
-        # INIT_FILES=pipeline/_init/pg.sql pipeline/_init/base.sql pipeline/_init/s3.sql
+        # INIT_FILES=_init/pg.sql _init/base.sql _init/s3.sql
 
 # 스케줄은 필요할 때 주석을 푼다(아래는 매일 KST 03:00)
 # triggers:

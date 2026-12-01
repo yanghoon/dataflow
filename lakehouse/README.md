@@ -25,7 +25,7 @@ lakehouse/
     employees/                              두 번째 system type(MySQL 원천). pipeline/employees/_sample/README.md
 ```
 
-SQL 본문은 `pipeline/_init/base.sql`과 읽는 층의 카탈로그를 읽은 뒤 표를 이름으로만 읽고 쓴다(`FROM silver.jaffle_shop.order_lines_latest()`, `COPY … TO (lake_path('gold.jaffle_shop.product_daily_sales'))`). 각 단계는 끝에 쓴 표 이름과 건수만 출력하고, 결과 검증은 `90_checks.sql`과 `_sample/90_checks.sql`이 한다.
+SQL 본문은 `pipeline/_init/base.sql`과 읽는 층의 카탈로그를 읽은 뒤 표를 이름으로만 읽고 쓴다(`FROM silver.jaffle_shop.order_lines`, `COPY … TO (lake_path('gold.jaffle_shop.product_daily_sales'))`). 각 단계는 끝에 쓴 표 이름과 건수만 출력하고, 결과 검증은 `90_checks.sql`과 `_sample/90_checks.sql`이 한다.
 
 한 번에 모두 실행(각 단계 설명은 2~6):
 
@@ -46,7 +46,7 @@ cp pipeline/.env.example pipeline/.env    # 처음 한 번. 값은 pipeline/.env
 P=pipeline/jaffle_shop
 ```
 
-`pipeline/run.sh`는 `ENV_FILE`(기본: 스크립트 옆의 `pipeline/.env`)을 읽고 `INIT_FILES`(기본 `pipeline/_init/base.sql`)를 먼저 읽은 뒤, 받은 SQL 파일을 받은 순서대로 실행한다. 같은 키가 셸에 있으면 셸 값이 이긴다(`START_DAY=2019-09-13 pipeline/run.sh …`). `ENV_FILE`의 상대 경로는 호출한 폴더 기준이다.
+`pipeline/run.sh`는 `ENV_FILE`(기본: 스크립트 옆의 `pipeline/.env`)을 읽고 `INIT_FILES`(기본 `_init/base.sql`, `pipeline/` 기준)를 먼저 읽은 뒤, 받은 SQL 파일을 받은 순서대로 실행한다. 같은 키가 셸에 있으면 셸 값이 이긴다(`START_DAY=2019-09-13 pipeline/run.sh …`). `ENV_FILE`의 상대 경로는 호출한 폴더 기준이다.
 
 ## 2. 소스 만들기 (`_sample/00_source.sql`)
 
@@ -126,7 +126,7 @@ pipeline/run.sh $P/20_silver_order_lines.sql
 
 - 조인: 매장 ⟗ 주문(`store_id`) ⟗ 품목(`order_id`)은 full join, 고객·상품은 left join. 모두 같은 실행(`run`) 안에서만 잇는다.
 - 추가 열: `snapshot_at`(스냅샷 예정 시각), `bronze_run`(어느 브론즈 실행에서 왔는지). `dt`, `hr`는 파일 안에 없고 폴더 이름이 된다.
-- CSV는 타입이 없다. 읽을 때는 `all_varchar = true, allow_quoted_nulls = false`로 읽고 타입을 바꾼다. 표마다 열과 타입은 `pipeline/_catalog/<system_type>/<층>.sql`의 `<층>.<system_type>.<표>_types()` 한 곳에서 정하고, 읽기 macro가 `types=`로 쓴다. 열 이름이 바뀌거나 빠지면 읽기가 실패한다. NULL은 따옴표 없는 빈 값으로 쓴다.
+- CSV는 타입이 없다. 읽을 때는 `all_varchar = true, allow_quoted_nulls = false`로 읽고 타입을 바꾼다. table마다 열과 타입은 `pipeline/_catalog/<system_type>/<층>.sql`의 view 한 곳에서 `types=`로 정한다. 열 이름이 바뀌거나 빠지면 읽기가 실패한다. NULL은 따옴표 없는 빈 값으로 쓴다.
 
 ## 5. 골드 만들기 (`30_gold_store_daily_sales.sql`, `31_gold_product_daily_sales.sql`)
 
@@ -190,7 +190,7 @@ duckdb -c "SELECT * FROM read_csv('s3-local/gold/jaffle_shop/store_daily_sales/d
 ```bash
 # pipeline/.env
 DATA_ROOT=s3://local
-INIT_FILES="pipeline/_init/base.sql pipeline/_init/s3.sql"
+INIT_FILES="_init/base.sql _init/s3.sql"
 S3_ENDPOINT=...
 S3_ACCESS_KEY_ID=...
 S3_SECRET_KEY_ID=...

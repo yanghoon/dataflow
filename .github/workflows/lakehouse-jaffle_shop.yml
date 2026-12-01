@@ -23,5 +23,5 @@ jobs:
       # 연결 정보(S3_*, PG_*)는 gh 시크릿·변수에서 오고, 여기 같은 키를 쓰면 덮는다
       env: |
         # DATA_ROOT=s3://local
-        # INIT_FILES=pipeline/_init/pg.sql pipeline/_init/base.sql pipeline/_init/s3.sql
+        # INIT_FILES=_init/pg.sql _init/base.sql _init/s3.sql
     secrets: inherit

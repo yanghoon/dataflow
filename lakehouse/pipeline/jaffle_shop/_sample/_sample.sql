@@ -1,33 +1,25 @@
--- 로컬 시험용 원본: origin(자르기 전 공개 원본), source(기간만큼 자른 시험용 원본). 운영에는 없다(브론즈는 수집기가 쓴다).
--- 수집을 흉내 내는 00, 01 과 기대값을 세는 90 만 읽는다. 데이터 층이 아니라 catalog(ADR lakehouse/0005)로 두지 않는다.
---   스키마: <층>_<표>_types()  열 이름 → 타입. 읽을 때 types= 로 쓴다.
---   읽기:   <층>_<표>()        table macro. 위치 인자는 기본값이 있다(인자가 있어야 선언할 때 파일을 읽지 않는다).
---   쓰기:   <층>_<표>_path()   scalar macro. COPY ... TO (<층>_<표>_path())
--- 원본 형식을 바꾸지 않으므로 모든 열은 문자열이다. origin 과 source 는 같은 스키마를 쓴다.
+-- 로컬 시험용 원본 source(기간만큼 자른 원본). 운영에는 없다(브론즈는 수집기가 쓴다).
+-- 데이터 층이 아니라 catalog(ADR lakehouse/0005)로 두지 않는다. table 마다 view 하나(ADR lakehouse/0008).
+-- source 를 읽는 01, 90 만 읽는다. source 를 쓰는 00 은 읽지 않는다(view 는 만들 때 파일을 읽는다).
+-- 경로: <source_root>/jaffle_shop/<table>.csv. 00 이 같은 경로로 쓴다.
+-- 원본 형식을 바꾸지 않으므로 모든 열은 문자열이다.
+CREATE VIEW IF NOT EXISTS source_raw_stores AS
+  FROM read_csv(getvariable('source_root') || '/jaffle_shop/raw_stores.csv', header = true, all_varchar = true, allow_quoted_nulls = false,
+                types = {'id': 'VARCHAR', 'name': 'VARCHAR', 'opened_at': 'VARCHAR', 'tax_rate': 'VARCHAR'});
 
-CREATE OR REPLACE MACRO source_raw_stores_types()      AS {'id': 'VARCHAR', 'name': 'VARCHAR', 'opened_at': 'VARCHAR', 'tax_rate': 'VARCHAR'};
-CREATE OR REPLACE MACRO source_raw_orders_types()      AS {'id': 'VARCHAR', 'customer': 'VARCHAR', 'ordered_at': 'VARCHAR', 'store_id': 'VARCHAR',
-                                                'subtotal': 'VARCHAR', 'tax_paid': 'VARCHAR', 'order_total': 'VARCHAR'};
-CREATE OR REPLACE MACRO source_raw_order_items_types() AS {'id': 'VARCHAR', 'order_id': 'VARCHAR', 'sku': 'VARCHAR'};
-CREATE OR REPLACE MACRO source_raw_customers_types()   AS {'id': 'VARCHAR', 'name': 'VARCHAR'};
-CREATE OR REPLACE MACRO source_raw_products_types()    AS {'sku': 'VARCHAR', 'name': 'VARCHAR', 'type': 'VARCHAR', 'price': 'VARCHAR', 'description': 'VARCHAR'};
+CREATE VIEW IF NOT EXISTS source_raw_orders AS
+  FROM read_csv(getvariable('source_root') || '/jaffle_shop/raw_orders.csv', header = true, all_varchar = true, allow_quoted_nulls = false,
+                types = {'id': 'VARCHAR', 'customer': 'VARCHAR', 'ordered_at': 'VARCHAR', 'store_id': 'VARCHAR',
+                         'subtotal': 'VARCHAR', 'tax_paid': 'VARCHAR', 'order_total': 'VARCHAR'});
 
--- origin: 00번만 읽는다
-CREATE OR REPLACE MACRO origin_raw_stores(url := getvariable('origin_root'))      AS TABLE FROM lake_csv(url || '/raw_stores.csv',      source_raw_stores_types());
-CREATE OR REPLACE MACRO origin_raw_orders(url := getvariable('origin_root'))      AS TABLE FROM lake_csv(url || '/raw_orders.csv',      source_raw_orders_types());
-CREATE OR REPLACE MACRO origin_raw_order_items(url := getvariable('origin_root')) AS TABLE FROM lake_csv(url || '/raw_order_items.csv', source_raw_order_items_types());
-CREATE OR REPLACE MACRO origin_raw_customers(url := getvariable('origin_root'))   AS TABLE FROM lake_csv(url || '/raw_customers.csv',   source_raw_customers_types());
-CREATE OR REPLACE MACRO origin_raw_products(url := getvariable('origin_root'))    AS TABLE FROM lake_csv(url || '/raw_products.csv',    source_raw_products_types());
+CREATE VIEW IF NOT EXISTS source_raw_order_items AS
+  FROM read_csv(getvariable('source_root') || '/jaffle_shop/raw_order_items.csv', header = true, all_varchar = true, allow_quoted_nulls = false,
+                types = {'id': 'VARCHAR', 'order_id': 'VARCHAR', 'sku': 'VARCHAR'});
 
--- source
-CREATE OR REPLACE MACRO source_raw_stores_path(root := getvariable('source_root'))      AS root || '/jaffle_shop/raw_stores.csv';
-CREATE OR REPLACE MACRO source_raw_orders_path(root := getvariable('source_root'))      AS root || '/jaffle_shop/raw_orders.csv';
-CREATE OR REPLACE MACRO source_raw_order_items_path(root := getvariable('source_root')) AS root || '/jaffle_shop/raw_order_items.csv';
-CREATE OR REPLACE MACRO source_raw_customers_path(root := getvariable('source_root'))   AS root || '/jaffle_shop/raw_customers.csv';
-CREATE OR REPLACE MACRO source_raw_products_path(root := getvariable('source_root'))    AS root || '/jaffle_shop/raw_products.csv';
+CREATE VIEW IF NOT EXISTS source_raw_customers AS
+  FROM read_csv(getvariable('source_root') || '/jaffle_shop/raw_customers.csv', header = true, all_varchar = true, allow_quoted_nulls = false,
+                types = {'id': 'VARCHAR', 'name': 'VARCHAR'});
 
-CREATE OR REPLACE MACRO source_raw_stores(root := getvariable('source_root'))      AS TABLE FROM lake_csv(source_raw_stores_path(root := root),      source_raw_stores_types());
-CREATE OR REPLACE MACRO source_raw_orders(root := getvariable('source_root'))      AS TABLE FROM lake_csv(source_raw_orders_path(root := root),      source_raw_orders_types());
-CREATE OR REPLACE MACRO source_raw_order_items(root := getvariable('source_root')) AS TABLE FROM lake_csv(source_raw_order_items_path(root := root), source_raw_order_items_types());
-CREATE OR REPLACE MACRO source_raw_customers(root := getvariable('source_root'))   AS TABLE FROM lake_csv(source_raw_customers_path(root := root),   source_raw_customers_types());
-CREATE OR REPLACE MACRO source_raw_products(root := getvariable('source_root'))    AS TABLE FROM lake_csv(source_raw_products_path(root := root),    source_raw_products_types());
+CREATE VIEW IF NOT EXISTS source_raw_products AS
+  FROM read_csv(getvariable('source_root') || '/jaffle_shop/raw_products.csv', header = true, all_varchar = true, allow_quoted_nulls = false,
+                types = {'sku': 'VARCHAR', 'name': 'VARCHAR', 'type': 'VARCHAR', 'price': 'VARCHAR', 'description': 'VARCHAR'});

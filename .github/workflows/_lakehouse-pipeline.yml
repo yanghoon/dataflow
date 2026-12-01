@@ -89,12 +89,12 @@ jobs:
             echo "env: ${line%%=*}"
           done <<< "$PIPELINE_ENV"
 
-          root="${DATA_ROOT:-s3-local}"
+          root="${DATA_ROOT:-../s3-local}"   # 상대 경로는 pipeline/ 기준(run.sh 의 작업 폴더)
           echo "DATA_ROOT=$root"
-          echo "INIT_FILES=${INIT_FILES:-pipeline/_init/base.sql}"
-          # 로컬 디스크에서는 DuckDB COPY 가 상위 폴더를 만들지 않는다(S3에서는 필요 없음)
+          echo "INIT_FILES=${INIT_FILES:-_init/base.sql}"
+          # 로컬 디스크에서는 DuckDB COPY 가 상위 폴더를 만들지 않는다(S3에서는 필요 없음). run.sh 와 같이 pipeline/ 기준으로 만든다
           if [[ "$root" != s3://* ]]; then
-            mkdir -p "$root/silver/$SYSTEM_TYPE" "$root/gold/$SYSTEM_TYPE"
+            (cd pipeline && mkdir -p "$root/silver/$SYSTEM_TYPE" "$root/gold/$SYSTEM_TYPE")
           fi
 
           shopt -s nullglob

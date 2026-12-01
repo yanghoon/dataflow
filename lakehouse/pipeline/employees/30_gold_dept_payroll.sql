@@ -1,13 +1,12 @@
 -- silver.employee_snapshot(가장 늦은 스냅샷) → gold.dept_payroll(dt = 스냅샷 날짜)
 -- 부서마다 인원, 성별 인원, 급여 합·평균·최소·최대, 부서장 이름. 급여가 없는 직원은 인원에만 센다.
-.read pipeline/_init/base.sql
-.read pipeline/_catalog/employees/silver.sql
-.read pipeline/_catalog/employees/gold.sql
+.read _init/base.sql
+.read _catalog/employees/silver.sql
 -- 참조 테이블(층 · 읽기/쓰기 · 이름 · 쓰임)
---   silver  읽기  silver.employees.employee_snapshot_latest()  가장 늦은 스냅샷의 직원
+--   silver  읽기  silver.employees.employee_snapshot  가장 늦은 스냅샷의 직원
 --   gold    쓰기  lake_path('gold.employees.dept_payroll')           부서 × 스냅샷 날짜(dt)
 
-CREATE TEMP TABLE s AS FROM silver.employees.employee_snapshot_latest();  -- 아래에서 두 번 쓰므로 한 번만 읽는다
+CREATE TEMP TABLE s AS FROM silver.employees.employee_snapshot QUALIFY snapshot_at = max(snapshot_at) OVER ();  -- 아래에서 두 번 쓰므로 한 번만 읽는다
 
 -- 쓸 결과: 부서 한 행. 부서장 이름은 같은 스냅샷의 직원 행에서 찾는다
 CREATE TEMP TABLE dept_payroll AS

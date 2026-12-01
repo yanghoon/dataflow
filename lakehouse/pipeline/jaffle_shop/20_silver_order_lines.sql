@@ -2,11 +2,11 @@
 -- 스냅샷(dt/hr)마다 표 5개가 모두 있는 실행 중 파일명이 가장 늦은 것 하나를 고르고(ADR-0005 B4),
 -- 그 실행의 매장 ⟗ 주문 ⟗ 품목을 full join 한다. 고객·상품은 붙이기만 한다(left join).
 -- 한 행 = 주문 품목 하나. 주문이 없는 매장도 한 행으로 남는다(주문 열은 NULL).
-.read pipeline/_init/base.sql
-.read pipeline/_catalog/jaffle_shop/bronze.sql
+.read _init/base.sql
+.read _catalog/jaffle_shop/bronze.sql
 -- 참조 테이블(층 · 읽기/쓰기 · 이름 · 쓰임)
---   bronze  읽기  bronze.jaffle_shop.files()  브론즈 파일 목록(실행 고르기)
---   bronze  읽기  bronze.jaffle_shop.<표>()                5개 표(stores, customers, products, orders, order_items)
+--   bronze  읽기  glob(lake_path('bronze.jaffle_shop'))  브론즈 파일 목록(실행 고르기)
+--   bronze  읽기  bronze.jaffle_shop.<table>()                5개 표(stores, customers, products, orders, order_items)
 --   silver  쓰기  lake_path('silver.jaffle_shop.order_lines')   주문 품목 한 행, 스냅샷(dt, hr)별
 
 -- 브론즈 파일 하나 = 한 행. 경로에서 표, dt, hr, 실행 이름을 뽑는다
@@ -15,8 +15,8 @@ SELECT file,
        regexp_extract(file, '/bronze/jaffle_shop/([a-z_]+)/dt=', 1)                 AS tbl,
        regexp_extract(file, '/dt=([0-9]{4}-[0-9]{2}-[0-9]{2})/', 1)                   AS dt,
        regexp_extract(file, '/hr=([0-9]{2})/', 1)                                     AS hr,
-       regexp_extract(file, '/([0-9]{8}T[0-9]{6}Z_[0-9A-Za-z]+)\.csv$', 1)            AS run
-FROM bronze.jaffle_shop.files();
+       regexp_extract(file, '/([0-9]{8}T[0-9]{6}Z_[0-9A-Za-z]+)\.csv', 1)            AS run
+FROM glob(lake_path('bronze.jaffle_shop') || '/*/dt=*/hr=*/*.csv*');
 
 -- 스냅샷(dt, hr)마다 고른 실행 하나
 CREATE TEMP TABLE picked AS
@@ -28,15 +28,15 @@ QUALIFY row_number() OVER (PARTITION BY dt, hr ORDER BY run DESC) = 1;
 
 -- 표마다 고른 실행의 행만 남긴다(run 열을 붙인다). 브론즈는 모든 열이 문자열이고, 아래 SELECT 에서 타입을 바꾼다.
 CREATE TEMP TABLE stores AS  -- 고른 실행의 매장
-SELECT p.run, b.* EXCLUDE (filename) FROM bronze.jaffle_shop.stores() b JOIN picked p ON b.filename LIKE '%/' || p.run || '.csv';
+SELECT p.run, b.* EXCLUDE (filename) FROM bronze.jaffle_shop.stores b JOIN picked p ON b.filename LIKE '%/' || p.run || '.csv%';
 CREATE TEMP TABLE customers AS  -- 고른 실행의 고객
-SELECT p.run, b.* EXCLUDE (filename) FROM bronze.jaffle_shop.customers() b JOIN picked p ON b.filename LIKE '%/' || p.run || '.csv';
+SELECT p.run, b.* EXCLUDE (filename) FROM bronze.jaffle_shop.customers b JOIN picked p ON b.filename LIKE '%/' || p.run || '.csv%';
 CREATE TEMP TABLE products AS  -- 고른 실행의 상품
-SELECT p.run, b.* EXCLUDE (filename) FROM bronze.jaffle_shop.products() b JOIN picked p ON b.filename LIKE '%/' || p.run || '.csv';
+SELECT p.run, b.* EXCLUDE (filename) FROM bronze.jaffle_shop.products b JOIN picked p ON b.filename LIKE '%/' || p.run || '.csv%';
 CREATE TEMP TABLE orders AS  -- 고른 실행의 주문
-SELECT p.run, b.* EXCLUDE (filename) FROM bronze.jaffle_shop.orders() b JOIN picked p ON b.filename LIKE '%/' || p.run || '.csv';
+SELECT p.run, b.* EXCLUDE (filename) FROM bronze.jaffle_shop.orders b JOIN picked p ON b.filename LIKE '%/' || p.run || '.csv%';
 CREATE TEMP TABLE order_items AS  -- 고른 실행의 주문 품목
-SELECT p.run, b.* EXCLUDE (filename) FROM bronze.jaffle_shop.order_items() b JOIN picked p ON b.filename LIKE '%/' || p.run || '.csv';
+SELECT p.run, b.* EXCLUDE (filename) FROM bronze.jaffle_shop.order_items b JOIN picked p ON b.filename LIKE '%/' || p.run || '.csv%';
 
 -- 같은 실행 안에서 매장 ⟗ 주문 ⟗ 품목, 고객·상품을 붙이고 타입을 정한다
 CREATE TEMP TABLE joined AS

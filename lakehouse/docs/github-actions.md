@@ -225,7 +225,7 @@
       system_type: jaffle_shop
       env: |
         DATA_ROOT=s3://local
-        INIT_FILES=pipeline/_init/pg.sql pipeline/_init/base.sql pipeline/_init/s3.sql
+        INIT_FILES=_init/pg.sql _init/base.sql _init/s3.sql
 ```
 
 `env` 입력은 아래 규칙을 따른다.
@@ -350,15 +350,15 @@ A는 공통 워크플로의 `Run pipeline` 스크립트를 꺼내 `lakehouse/`�
    SYSTEM_TYPE=jaffle_shop FILES='*.sql' PIPELINE_ENV='' bash /tmp/step.sh
    ```
 
-   결과: `DATA_ROOT=s3-local`이 나오고, `90_checks`의 `ok` 열이 모두 `true`다.
+   결과: `DATA_ROOT=../s3-local`이 나오고, `90_checks`의 `ok` 열이 모두 `true`다.
 
 3. `env` 입력이 바깥 값을 덮는지 확인한다. 바깥 `DATA_ROOT`는 gh 변수를 대신한다.
 
    ```bash
-   DATA_ROOT=from-gh SYSTEM_TYPE=jaffle_shop FILES='9*.sql' PIPELINE_ENV='DATA_ROOT=s3-local' bash /tmp/step.sh
+   DATA_ROOT=from-gh SYSTEM_TYPE=jaffle_shop FILES='9*.sql' PIPELINE_ENV='DATA_ROOT=../s3-local' bash /tmp/step.sh
    ```
 
-   결과: `DATA_ROOT=s3-local`이 나온다.
+   결과: `DATA_ROOT=../s3-local`이 나온다.
 
 4. 잘못된 입력에서 실행이 실패하는지 확인한다.
 
