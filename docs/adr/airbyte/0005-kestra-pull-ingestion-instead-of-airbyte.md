@@ -8,6 +8,8 @@ Airbyte의 장점(커넥터 폭, 증분 상태 관리, 연결 설정 양식 화�
 
 ## Status
 
+Rejected (2026-12-04). pull 수집은 Kestra로 대체하지 않는다. [ADR-0006](./0006-airbyte-bounded-pull-and-vector-push-channel.md)을 따른다. 아래는 이전 상태의 기록이다.
+
 Accepted (2026-11-09). 필수 검증 5개(1, 2, 8, 13, 16)를 로컬 compose(Kestra v2.0.9, 목 서버, SeaweedFS S3)에서 통과했다(`kestra/ingest/verify/verify.sh`, 20개 항목 PASS). 결과는 아래 "검증 결과". 실제 Gerrit·GHES·사내 S3로만 확인할 수 있는 항목(3, 4, 12)과 화면이 필요한 항목(15)은 남아 있다.
 - 처음 기준(Proposed, 2026-11-08): 필수 5개를 통과하면 Accepted. 이 다섯은 실패하면 설계(GHES 대기, 비밀값, 파일 규칙, 감시)를 다시 해야 하고, 나머지는 설정·코드만 고치면 된다.
 이 ADR은 [ADR-0001](./0001-airbyte-gerrit-custom-connector.md)(Gerrit CDK)과 [ADR-0003](./0003-ghes-active-users-csv-builtin-source.md)(GHES Builder)을 대체한다.
