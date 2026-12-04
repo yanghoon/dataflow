@@ -5,7 +5,8 @@ push 방식의 ingestion channel은 Vector(unbounded)를 별도로 도입해 지
 
 ## Status
 
-Proposed (2026-11-12). 검토 단계.
+Accepted (2026-12-04). ADR-0005는 거절했고, pull 수집은 이 ADR을 따른다.
+처음 상태: Proposed (2026-11-12).
 2026-11-27 논의로 bounded/unbounded 정의, 요구사항, 후보 평가, 결정 근거를 보강했다(부록 A-2).
 
 ## Context
