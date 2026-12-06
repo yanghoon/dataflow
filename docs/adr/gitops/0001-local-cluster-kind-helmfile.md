@@ -19,7 +19,7 @@ Airbyte를 시작으로 Kestra 같은 Component Group을 로컬 Docker 한 대�
 - **helmfile 값이 필요한 매니페스트**: Kustomize는 helmfile 값을 읽지 못한다. 그래서 Secret처럼 비밀값이 들어가는 매니페스트는 `charts/raw`(매니페스트를 그대로 렌더링하는 로컬 차트)로 설치한다. 원본 차트를 감싸지 않는다.
 - **Airbyte DB**: CNPG `Database` CR로 `temporal`, `temporal_visibility`를 미리 만든다. Airbyte 사용자에게 CREATEDB 권한을 주지 않는다. Temporal에는 `SKIP_DB_CREATE=true`를 준다. DB 비밀번호는 CNPG가 만드는 Secret `airbyte-db-app`을 Airbyte와 Temporal이 직접 읽는다(Secret Values File에 두지 않는다). helm `--wait`는 `Cluster` CR을 기다리지 않으므로, `postsync` hook이 `Cluster`와 `Database`가 준비될 때까지 기다린다.
 - **S3**: versitygw(posix)를 PVC에 둔다. 버킷은 `postsync` Job이 만든다. 클라이언트는 path-style로 접속한다. S3는 Common Component이며 다른 컨텍스트(lakehouse 등)에 쓰도록 강제하지 않는다.
-- **자원**: Airbyte 저사양 모드, Connector Builder 끔, 동시 sync 1개. Docker 메모리 8GB 이상을 권장한다.
+- **자원**: Airbyte 저사양 모드, Connector Builder 끔, 커넥터 Pod 동시 1개(`workloadLauncher.parallelism`). worker 슬롯 수는 차트 기본값을 둔다. Docker 메모리 8GB 이상을 권장한다.
 
 ## Considered Options
 
@@ -42,4 +42,6 @@ Airbyte를 시작으로 Kestra 같은 Component Group을 로컬 Docker 한 대�
   - Airbyte `global.storage.type: minio` + 외부 endpoint `http://s3.s3.svc.cluster.local:7070`가 동작한다. job 로그가 버킷 `airbyte`에 저장되었다.
   - helmfile 사이의 `needs`는 쓰지 않는다. 그룹 순서는 루트 `helmfiles:` 순서로 정한다.
   - 메모리: 설치 직후 커넥터 spec job 1개를 실행한 뒤 kind 노드 컨테이너 5.4GiB(`docker stats`). 추정치 4.8GB보다 크다.
+  - `worker.maxCheckWorkers: "1"`로 두면 커넥터 등록(spec job)이 처음 1번만 되고, 2번째부터 Temporal workflow가 멈춘다. 2로 두면 5번 연속 등록이 4초씩 걸려 모두 되었다. 그래서 worker 슬롯은 줄이지 않는다.
+  - Airbyte 차트는 ConfigMap이 바뀌어도 Pod를 다시 시작하지 않는다. `global.airbyteUrl` 같은 값을 바꾼 뒤에는 `kubectl -n airbyte rollout restart deploy`가 필요하다.
   - 차트 2.6.0은 워크로드 런처의 check/discover/sidecar 요청값과 병렬 수를 자체 env로 만든다. 같은 env를 `env_vars`에 다시 넣으면 설치가 실패하므로 `global.workloads.resources`와 `workloadLauncher.parallelism`으로 준다.

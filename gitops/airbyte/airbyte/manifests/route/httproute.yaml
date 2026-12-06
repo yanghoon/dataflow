@@ -1,4 +1,4 @@
-# http://airbyte.local -> Airbyte server (UI and API).
+# http://airbyte.localhost -> Airbyte server (UI and API).
 # Airbyte chart 2.6.0 has no Gateway API option (ADR gitops/0002).
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
@@ -9,7 +9,7 @@ spec:
     - name: dataflow-gw
       namespace: envoy-gateway-system
   hostnames:
-    - airbyte.local
+    - airbyte.localhost
   rules:
     - backendRefs:
         - name: airbyte-airbyte-server-svc

@@ -6,12 +6,12 @@ name: dataflow
 nodes:
   - role: control-plane
     extraPortMappings:
-      # Gateway (ADR gitops/0002): http://*.local -> Envoy NodePort
+      # Gateway (ADR gitops/0002): http://*.localhost -> Envoy NodePort
       - containerPort: 30080
         hostPort: 80
         listenAddress: 127.0.0.1
         protocol: TCP
-      # Registry Push Address (ADR gitops/0003): localhost:5000 -> zot NodePort
+      # Registry Address (ADR gitops/0003): registry.localhost:5000 -> zot NodePort
       - containerPort: 30500
         hostPort: 5000
         listenAddress: 127.0.0.1

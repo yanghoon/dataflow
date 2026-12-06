@@ -39,7 +39,7 @@ releases:
         command: kubectl
         args: ["-n", "airbyte", "wait", "--for=jsonpath={.status.applied}=true", "database", "--all", "--timeout=300s"]
 
-  # Image pull Secret for the Pull Address, made from the `puller` account.
+  # Image pull Secret for the Registry Address, made from the `puller` account.
   - name: registry-pull
     namespace: airbyte
     chart: ../charts/raw

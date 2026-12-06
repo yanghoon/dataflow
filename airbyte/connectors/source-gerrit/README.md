@@ -21,24 +21,24 @@ Gerrit 특유의 보안 접두어(XSSI 매직 스트링 `)]}'\n`)과 오프셋 �
 ## 2. 빠른 시작: Airbyte Local 배포 (Getting Started)
 
 Local Cluster(`dataflow`, `gitops/README.md`)의 레지스트리에 이미지를 올린다(Local Registry Push, ADR gitops/0003).
-이미지 이름이 2개다. 올릴 때는 Push Address `localhost:5000`, Airbyte에 등록할 때는 Pull Address `registry.local`을 쓴다.
+올릴 때와 Airbyte에 등록할 때 같은 이름(Registry Address `registry.localhost:5000`)을 쓴다.
 
 ```bash
 cd airbyte/connectors/source-gerrit
 
 # 1. 처음 1번만: 레지스트리에 로그인한다 (비밀번호: gitops/environments/local.secret.yaml의 registry.admin)
-docker login localhost:5000 -u admin
+docker login registry.localhost:5000 -u admin
 
-# 2. 이미지를 빌드하고 localhost:5000/airbyte/source-gerrit-custom:0.0.1 로 올린다
+# 2. 이미지를 빌드하고 registry.localhost:5000/airbyte/source-gerrit-custom:0.0.1 로 올린다
 ./deploy_local.sh
 ```
 
 ### Airbyte UI 등록 방법
-1. 브라우저에서 Airbyte 콘솔 `http://airbyte.local`에 접속합니다.
+1. 브라우저에서 Airbyte 콘솔 `http://airbyte.localhost`에 접속합니다.
 2. **Settings** → **Sources** → **New custom connector** 클릭
 3. 아래 정보를 입력하고 저장합니다:
    - **Connector name**: `Gerrit Custom Source`
-   - **Docker repository name**: `registry.local/airbyte/source-gerrit-custom`
+   - **Docker repository name**: `registry.localhost:5000/airbyte/source-gerrit-custom`
    - **Docker image tag**: `0.0.1`
    - **Documentation URL**: `https://docs.airbyte.com`
 

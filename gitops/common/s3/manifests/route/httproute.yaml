@@ -1,4 +1,4 @@
-# http://s3.local -> versitygw
+# http://s3.localhost -> versitygw
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:
@@ -8,7 +8,7 @@ spec:
     - name: dataflow-gw
       namespace: envoy-gateway-system
   hostnames:
-    - s3.local
+    - s3.localhost
   rules:
     - backendRefs:
         - name: s3

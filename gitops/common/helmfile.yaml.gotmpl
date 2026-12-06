@@ -69,10 +69,3 @@ releases:
     version: 0.1.137
     values:
       - registry/values.yaml.gotmpl
-
-  - name: registry-route
-    namespace: registry
-    chart: ./registry/manifests/route
-    needs:
-      - envoy-gateway-system/gateway-config
-      - registry/registry

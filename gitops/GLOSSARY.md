@@ -20,13 +20,13 @@ _Avoid_: infra, shared service, 공통 인프라
 커스텀 커넥터 이미지를 Local Cluster 안의 레지스트리에 올려, 클러스터가 그 레지스트리에서 받아 쓰게 하는 배포 방식.
 _Avoid_: Containerd Direct Import, image load, kind load
 
-**Push Address**:
-클러스터 밖에서 레지스트리에 이미지를 올릴 때 쓰는 레지스트리 이름.
-_Avoid_: 레지스트리 주소(뜻이 둘로 읽힘)
+**Registry Address**:
+Local Registry Push에서 이미지를 올리고, 노드가 받고, Airbyte에 등록할 때 모두 쓰는 레지스트리 이름 하나. `registry.localhost:5000`.
+_Avoid_: Push Address, Pull Address(이름을 둘로 나누던 이전 방식)
 
-**Pull Address**:
-클러스터 안에서 이미지를 받을 때, 그리고 Airbyte에 커넥터 이미지를 등록할 때 쓰는 레지스트리 이름.
-_Avoid_: 레지스트리 주소(뜻이 둘로 읽힘)
+**Localhost Name**:
+클러스터 밖(이 Mac)에서 컴포넌트에 접속하는 `*.localhost` 이름. 설정 없이 `127.0.0.1`로 연결된다. Pod 안에서는 그 Pod 자신을 가리키므로 쓰지 않는다.
+_Avoid_: `.local` 도메인, `/etc/hosts` 도메인
 
 **Secret Values File**:
 Git에 올리지 않고 로컬에서 생성하는 비밀값 파일. 설치 도구가 이 파일을 자동으로 읽는다.

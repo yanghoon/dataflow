@@ -2,9 +2,9 @@
 # External DB = CNPG `airbyte-db`, storage = common S3 (`minio` type + external endpoint).
 global:
   edition: community
-  airbyteUrl: http://airbyte.local
+  airbyteUrl: http://airbyte.localhost
 
-  # Custom connector images come from the Pull Address registry.local (ADR gitops/0003).
+  # Custom connector images come from the Registry Address registry.localhost:5000 (ADR gitops/0003).
   imagePullSecrets:
     - name: registry-pull
 
@@ -84,15 +84,14 @@ temporal:
 manifestServer:
   enabled: false
 
-# One sync at a time.
-worker:
-  maxSyncWorkers: "1"
-  maxCheckWorkers: "1"
-
+# Keep the chart default worker slots (check 30, sync 5). With maxCheckWorkers "1" the 2nd
+# connector spec/check job deadlocks: one job needs 2 slots at the same time.
+# The launcher parallelism below limits the connector Pods instead.
 server:
   env_vars:
     JOB_RESOURCE_VARIANT_OVERRIDE: lowresource
 
+# One connector Pod (sync, check, spec) at a time.
 workloadLauncher:
   parallelism: 1
   env_vars:
