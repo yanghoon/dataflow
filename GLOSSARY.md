@@ -24,6 +24,10 @@ _Avoid_: Magic Bytes, Header String
 Airbyte 동기화 프로토콜에서 각 스트림 데이터 판독이 정상 완료되었음을 나타내는 최종 상태 추적 메시지(`STREAM_STATUS: COMPLETE`).
 _Avoid_: Stream Done, Finished Message
 
-**Containerd Direct Import**:
-Kind 클러스터(`airbyte-abctl-control-plane`) 노드의 containerd(`k8s.io` 네임스페이스)로 로컬 이미지를 직접 주입하는 배포 방식.
-_Avoid_: kind load, registry push
+**Containerd Direct Import** (대체됨 → [Local Cluster](./gitops/GLOSSARY.md)의 **Local Registry Push**):
+Kind 클러스터(`airbyte-abctl-control-plane`) 노드의 containerd(`k8s.io` 네임스페이스)로 로컬 이미지를 직접 주입하던 배포 방식.
+_Avoid_: kind load
+
+**Airbyte External Database**:
+Airbyte 차트에 포함되지 않고, 로컬 클러스터 안에서 별도로 운영하는 Airbyte 전용 PostgreSQL.
+_Avoid_: 외부 PG, bundled DB
