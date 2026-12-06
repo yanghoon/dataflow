@@ -1,13 +1,26 @@
 #!/usr/bin/env bash
+# Build the connector image and push it to the Local Cluster registry
+# (Local Registry Push, ADR gitops/0003).
+#   Push Address: localhost:5000  (this Mac -> kind -> zot)
+#   Pull Address: registry.local  (cluster and Airbyte UI)
+# Before the first push: docker login localhost:5000 -u admin
 set -euo pipefail
 
-IMAGE_NAME="docker.io/airbyte/source-gerrit-custom:0.0.1"
-NODE_CONTAINER="airbyte-abctl-control-plane"
+PUSH_ADDRESS="${PUSH_ADDRESS:-localhost:5000}"
+PULL_ADDRESS="${PULL_ADDRESS:-registry.local}"
+REPOSITORY="airbyte/source-gerrit-custom"
+TAG="${TAG:-0.0.1}"
+
+cd "$(dirname "$0")"
 
 docker build \
   --build-arg PIP_INDEX_URL="${PIP_INDEX_URL:-}" \
   --build-arg PIP_TRUSTED_HOST="${PIP_TRUSTED_HOST:-}" \
-  -t "${IMAGE_NAME}" .
+  -t "${PUSH_ADDRESS}/${REPOSITORY}:${TAG}" .
 
-docker save "${IMAGE_NAME}" | docker exec -i "${NODE_CONTAINER}" ctr --namespace k8s.io images import -
-docker exec "${NODE_CONTAINER}" ctr --namespace k8s.io images list name=="${IMAGE_NAME}"
+docker push "${PUSH_ADDRESS}/${REPOSITORY}:${TAG}"
+
+echo
+echo "Pushed. Register this image in the Airbyte UI:"
+echo "  Docker repository name: ${PULL_ADDRESS}/${REPOSITORY}"
+echo "  Docker image tag:       ${TAG}"
