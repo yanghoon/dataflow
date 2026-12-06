@@ -1,0 +1,12 @@
+# Values that differ per environment. Secrets go in local.secret.yaml (git-ignored).
+storageClass: standard   # kind default (rancher local-path)
+
+registry:
+  pushAddress: localhost:5000
+  pullAddress: registry.local
+
+s3:
+  # Buckets that the s3 postsync Job creates.
+  buckets:
+    - airbyte
+    - local

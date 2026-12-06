@@ -1,0 +1,6 @@
+# Local Cluster component groups (ADR gitops/0001).
+# The order of `helmfiles` is the install order of the groups.
+helmfiles:
+  - path: common/helmfile.yaml.gotmpl
+  - path: airbyte/helmfile.yaml.gotmpl
+  # - path: kestra/helmfile.yaml.gotmpl   # later

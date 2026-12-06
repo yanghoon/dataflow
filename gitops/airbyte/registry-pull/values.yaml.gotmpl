@@ -1,0 +1,11 @@
+{{- $r := .Values.registry }}
+{{- $auth := printf "%s:%s" $r.puller.username $r.puller.password | b64enc }}
+{{- $cfg := dict "auths" (dict $r.pullAddress (dict "username" $r.puller.username "password" $r.puller.password "auth" $auth)) }}
+resources:
+  - apiVersion: v1
+    kind: Secret
+    metadata:
+      name: registry-pull
+    type: kubernetes.io/dockerconfigjson
+    data:
+      .dockerconfigjson: {{ $cfg | toJson | b64enc }}

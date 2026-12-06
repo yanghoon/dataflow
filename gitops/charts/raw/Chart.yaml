@@ -1,0 +1,5 @@
+apiVersion: v2
+name: raw
+description: Render plain manifests that need helmfile values (for example Secrets from the Secret Values File).
+type: application
+version: 0.1.0

@@ -1,0 +1,15 @@
+# Large uploads pass through this route. Turn off the request timeout
+# (Envoy default 15s) and keep idle connections longer.
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: BackendTrafficPolicy
+metadata:
+  name: s3-timeout
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: s3
+  timeout:
+    http:
+      requestTimeout: 0s
+      connectionIdleTimeout: 1h

@@ -1,0 +1,14 @@
+# Some Airbyte API calls (connector spec/check/discover) wait for a job Pod and
+# take minutes. Envoy's default request timeout is 15s.
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: BackendTrafficPolicy
+metadata:
+  name: airbyte-timeout
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: airbyte
+  timeout:
+    http:
+      requestTimeout: 10m

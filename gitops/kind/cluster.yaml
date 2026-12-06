@@ -1,0 +1,23 @@
+# Local Cluster `dataflow` (ADR gitops/0001).
+# Host ports are open on 127.0.0.1 only.
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: dataflow
+nodes:
+  - role: control-plane
+    extraPortMappings:
+      # Gateway (ADR gitops/0002): http://*.local -> Envoy NodePort
+      - containerPort: 30080
+        hostPort: 80
+        listenAddress: 127.0.0.1
+        protocol: TCP
+      # Registry Push Address (ADR gitops/0003): localhost:5000 -> zot NodePort
+      - containerPort: 30500
+        hostPort: 5000
+        listenAddress: 127.0.0.1
+        protocol: TCP
+# containerd reads per-registry settings from /etc/containerd/certs.d/<name>/hosts.toml.
+containerdConfigPatches:
+  - |-
+    [plugins."io.containerd.grpc.v1.cri".registry]
+      config_path = "/etc/containerd/certs.d"

@@ -1,0 +1,102 @@
+# airbyte-v2/airbyte (ADR gitops/0001).
+# External DB = CNPG `airbyte-db`, storage = common S3 (`minio` type + external endpoint).
+global:
+  edition: community
+  airbyteUrl: http://airbyte.local
+
+  # Custom connector images come from the Pull Address registry.local (ADR gitops/0003).
+  imagePullSecrets:
+    - name: registry-pull
+
+  auth:
+    enabled: true
+    instanceAdmin:
+      email: {{ .Values.airbyte.admin.email | quote }}
+      password: {{ .Values.airbyte.admin.password | quote }}
+      clientId: {{ .Values.airbyte.clientId | quote }}
+      clientSecret: {{ .Values.airbyte.clientSecret | quote }}
+    security:
+      jwtSignatureSecret: {{ .Values.airbyte.jwtSignatureSecret | quote }}
+      cookieSecureSetting: false   # http only
+
+  database:
+    type: external
+    secretName: airbyte-db-app
+    userSecretKey: username
+    passwordSecretKey: password
+    host: airbyte-db-rw.airbyte.svc.cluster.local
+    port: 5432
+    name: airbyte
+    # No replica. Point the replica keys at the CNPG Secret too.
+    replica:
+      userSecretKey: username
+      passwordSecretKey: password
+
+  storage:
+    type: minio
+    minio:
+      endpoint: http://s3.s3.svc.cluster.local:7070
+      accessKeyId: {{ .Values.s3.accessKey | quote }}
+      secretAccessKey: {{ .Values.s3.secretKey | quote }}
+    bucket:
+      log: airbyte
+      auditLogging: airbyte
+      state: airbyte
+      workloadOutput: airbyte
+      activityPayload: airbyte
+
+  # Low resource mode: no CPU/memory requests on job Pods.
+  jobs:
+    resources:
+      requests:
+        cpu: "0"
+        memory: "0"
+  workloads:
+    resources:
+      check:
+        cpu: { request: "0" }
+        memory: { request: "0" }
+      discover:
+        cpu: { request: "0" }
+        memory: { request: "0" }
+      sidecar:
+        cpu: { request: "0" }
+        memory: { request: "0" }
+
+postgresql:
+  enabled: false
+
+minio:
+  enabled: false
+
+temporal:
+  database:
+    host: airbyte-db-rw.airbyte.svc.cluster.local
+    port: 5432
+    secretName: airbyte-db-app
+    userSecretKey: username
+    passwordSecretKey: password
+  extraEnv:
+    - name: SKIP_DB_CREATE
+      value: "true"
+
+# Connector Builder off.
+manifestServer:
+  enabled: false
+
+# One sync at a time.
+worker:
+  maxSyncWorkers: "1"
+  maxCheckWorkers: "1"
+
+server:
+  env_vars:
+    JOB_RESOURCE_VARIANT_OVERRIDE: lowresource
+
+workloadLauncher:
+  parallelism: 1
+  env_vars:
+    JOB_RESOURCE_VARIANT_OVERRIDE: lowresource
+    # The chart has no value for spec jobs.
+    SPEC_JOB_MAIN_CONTAINER_CPU_REQUEST: "0"
+    SPEC_JOB_MAIN_CONTAINER_MEMORY_REQUEST: "0"

@@ -1,0 +1,36 @@
+# cnpg/cluster: Airbyte External Database (ADR gitops/0001).
+# Service: airbyte-db-rw.airbyte.svc:5432, Secret: airbyte-db-app.
+fullnameOverride: airbyte-db
+
+type: postgresql
+mode: standalone
+version:
+  postgresql: "16"
+
+cluster:
+  instances: 1
+  enablePDB: false
+  enableSuperuserAccess: false
+  storage:
+    size: 5Gi
+    storageClass: {{ .Values.storageClass | quote }}
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      memory: 1Gi
+  postgresql:
+    parameters:
+      max_connections: "200"   # Airbyte + Temporal pools
+  # The Airbyte user owns the databases but has no CREATEDB.
+  initdb:
+    database: airbyte
+    owner: airbyte
+
+# Temporal databases. Temporal runs with SKIP_DB_CREATE=true.
+databases:
+  - name: temporal
+    owner: airbyte
+  - name: temporal_visibility
+    owner: airbyte

@@ -1,0 +1,78 @@
+# Component Group `common`: Gateway, CNPG operator, S3, registry.
+# The four do not depend on each other. Routes are separate releases.
+environments:
+  default:
+    values:
+      - ../environments/local.yaml
+      - ../environments/local.secret.yaml
+---
+repositories:
+  - name: envoyproxy
+    url: docker.io/envoyproxy
+    oci: true
+  - name: cnpg
+    url: https://cloudnative-pg.github.io/charts
+  - name: versity
+    url: ghcr.io/versity/versitygw/charts
+    oci: true
+  - name: zot
+    url: https://zotregistry.dev/helm-charts
+
+helmDefaults:
+  wait: true
+  waitForJobs: true
+  timeout: 600
+  createNamespace: true
+
+releases:
+  # --- Gateway (ADR gitops/0002) ---
+  - name: gateway
+    namespace: envoy-gateway-system
+    chart: envoyproxy/gateway-helm
+    version: 1.10.0
+    values:
+      - gateway/values.yaml
+
+  - name: gateway-config
+    namespace: envoy-gateway-system
+    chart: ./gateway/manifests
+    needs:
+      - envoy-gateway-system/gateway
+
+  # --- DB operator ---
+  - name: cnpg
+    namespace: cnpg-system
+    chart: cnpg/cloudnative-pg
+    version: 0.29.2
+    values:
+      - cnpg/values.yaml
+
+  # --- S3 ---
+  - name: s3
+    namespace: s3
+    chart: versity/versitygw
+    version: 0.4.13
+    values:
+      - s3/values.yaml.gotmpl
+
+  - name: s3-route
+    namespace: s3
+    chart: ./s3/manifests/route
+    needs:
+      - envoy-gateway-system/gateway-config
+      - s3/s3
+
+  # --- Registry (ADR gitops/0003) ---
+  - name: registry
+    namespace: registry
+    chart: zot/zot
+    version: 0.1.137
+    values:
+      - registry/values.yaml.gotmpl
+
+  - name: registry-route
+    namespace: registry
+    chart: ./registry/manifests/route
+    needs:
+      - envoy-gateway-system/gateway-config
+      - registry/registry

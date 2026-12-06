@@ -1,0 +1,7 @@
+# cnpg/cloudnative-pg operator. Clusters are created by each Component Group.
+resources:
+  requests:
+    cpu: 50m
+    memory: 64Mi
+  limits:
+    memory: 256Mi

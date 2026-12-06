@@ -1,0 +1,63 @@
+# Component Group `airbyte`: Airbyte External Database (CNPG) and Airbyte.
+# Needs the `common` group (CNPG operator, S3, registry, Gateway).
+environments:
+  default:
+    values:
+      - ../environments/local.yaml
+      - ../environments/local.secret.yaml
+---
+repositories:
+  - name: cnpg
+    url: https://cloudnative-pg.github.io/charts
+  - name: airbyte-v2
+    url: https://airbytehq.github.io/charts
+
+helmDefaults:
+  wait: true
+  waitForJobs: true
+  timeout: 900
+  createNamespace: true
+
+releases:
+  # Airbyte External Database. CNPG makes the Secret `airbyte-db-app`
+  # (username/password) that Airbyte and Temporal read.
+  - name: airbyte-db
+    namespace: airbyte
+    chart: cnpg/cluster
+    version: 0.9.0
+    values:
+      - airbyte-db/values.yaml.gotmpl
+    hooks:
+      # helm --wait does not track the Cluster CR. Wait until the DB and the
+      # Database CRs are ready, so the Airbyte bootloader can connect.
+      - events: ["postsync"]
+        showlogs: true
+        command: kubectl
+        args: ["-n", "airbyte", "wait", "--for=condition=Ready", "cluster/airbyte-db", "--timeout=600s"]
+      - events: ["postsync"]
+        showlogs: true
+        command: kubectl
+        args: ["-n", "airbyte", "wait", "--for=jsonpath={.status.applied}=true", "database", "--all", "--timeout=300s"]
+
+  # Image pull Secret for the Pull Address, made from the `puller` account.
+  - name: registry-pull
+    namespace: airbyte
+    chart: ../charts/raw
+    values:
+      - registry-pull/values.yaml.gotmpl
+
+  - name: airbyte
+    namespace: airbyte
+    chart: airbyte-v2/airbyte
+    version: 2.6.0
+    values:
+      - airbyte/values.yaml.gotmpl
+    needs:
+      - airbyte/airbyte-db
+      - airbyte/registry-pull
+
+  - name: airbyte-route
+    namespace: airbyte
+    chart: ./airbyte/manifests/route
+    needs:
+      - airbyte/airbyte
