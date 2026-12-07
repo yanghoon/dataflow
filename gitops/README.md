@@ -58,6 +58,8 @@ helmfile -f airbyte/helmfile.yaml.gotmpl destroy
 | `http://s3.localhost` | S3 API (path-style) | `s3.accessKey` / `s3.secretKey` |
 | `http://registry.localhost:5000` | zot UI, 이미지 push (Registry Address) | `registry.admin` 또는 `registry.puller` |
 
+다른 기기(휴대폰, 다른 PC)에서는 Mac의 Orca 브라우저 탭에서 위 주소를 열고, 그 기기의 Orca로 탭을 본다. 클러스터 포트는 Mac의 `127.0.0.1`에만 열려 있다(ADR 0002).
+
 클러스터 안 주소:
 
 | 대상 | 주소 |
