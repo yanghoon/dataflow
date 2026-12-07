@@ -16,11 +16,38 @@ gateway:
   backend:
     type: posix
     args: /mnt/data
+    # Mac folders (Docker Desktop bind mounts) have no xattr, so bucket and
+    # object metadata go in sidecar files on the PVC.
+    sidecarDir: /mnt/meta
+
+# Web UI on the S3 port: http://s3.localhost/ui (log in with the S3 keys).
+# The browser calls the S3 API at the gateway name, not the Pod IP.
+webui:
+  s3Prefix: /ui
+  apiGateways:
+    - http://s3.localhost
 
 persistence:
   enabled: true
   size: 20Gi
   storageClassName: {{ .Values.storageClass | quote }}
+
+# Buckets `source` and `local` are lakehouse/ folders on this Mac
+# (kind extraMounts -> node /lakehouse). Bucket `airbyte` stays on the PVC.
+extraVolumes:
+  - name: lake-source
+    hostPath:
+      path: /lakehouse/source
+      type: Directory
+  - name: lake-local
+    hostPath:
+      path: /lakehouse/s3-local
+      type: Directory
+extraVolumeMounts:
+  - name: lake-source
+    mountPath: /mnt/data/source
+  - name: lake-local
+    mountPath: /mnt/data/local
 
 resources:
   requests:

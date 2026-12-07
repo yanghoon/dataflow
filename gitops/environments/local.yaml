@@ -10,4 +10,5 @@ s3:
   # Buckets that the s3 postsync Job creates.
   buckets:
     - airbyte
-    - local
+    - local    # = lakehouse/s3-local/
+    - source   # = lakehouse/source/

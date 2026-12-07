@@ -1,5 +1,6 @@
 # Local Cluster `dataflow` (ADR gitops/0001).
 # Host ports are open on 127.0.0.1 only.
+# kind/create.sh replaces @LAKEHOUSE_DIR@ with this worktree's lakehouse/ path.
 kind: Cluster
 apiVersion: kind.x-k8s.io/v1alpha4
 name: dataflow
@@ -16,6 +17,13 @@ nodes:
         hostPort: 5000
         listenAddress: 127.0.0.1
         protocol: TCP
+    # Lakehouse folders -> node. The s3 release mounts them as buckets
+    # `source` and `local` (ADR lakehouse/0001).
+    extraMounts:
+      - hostPath: @LAKEHOUSE_DIR@/source
+        containerPath: /lakehouse/source
+      - hostPath: @LAKEHOUSE_DIR@/s3-local
+        containerPath: /lakehouse/s3-local
 # containerd reads per-registry settings from /etc/containerd/certs.d/<name>/hosts.toml.
 containerdConfigPatches:
   - |-

@@ -7,7 +7,7 @@
 |---|---|---|
 | `common` | `gateway`, `gateway-config` | Envoy Gateway, 공용 Gateway `dataflow-gw` (ADR 0002) |
 | | `cnpg` | CloudNativePG 오퍼레이터 |
-| | `s3`, `s3-route` | versitygw(posix, PVC), 버킷 `airbyte`, `local` |
+| | `s3`, `s3-route` | versitygw(posix), 버킷 `airbyte`(PVC), `local`, `source`(Mac 폴더) |
 | | `registry` | zot 레지스트리 (ADR 0003) |
 | `airbyte` | `airbyte-db` | Airbyte External Database (CNPG) |
 | | `registry-pull` | 레지스트리 pull Secret (`puller` 계정) |
@@ -48,6 +48,23 @@ helmfile -f airbyte/helmfile.yaml.gotmpl destroy
 
 > **NOTE:** `registry` release는 sync할 때마다 다시 시작한다. htpasswd 해시의 salt가 매번 바뀌기 때문이다.
 
+### Lakehouse 버킷
+
+버킷 `local`과 `source`는 이 Mac의 폴더다. `kind/create.sh`가 이 worktree의 `lakehouse/` 폴더를 노드에 연결하고, `s3` release가 그 폴더를 버킷으로 마운트한다(ADR lakehouse/0001).
+
+| 버킷 | Mac 폴더 |
+|---|---|
+| `local` | `lakehouse/s3-local/` |
+| `source` | `lakehouse/source/` |
+
+Airbyte로 버킷 `source`의 원본을 bronze에 적재하는 방법: [guides/airbyte-s3-bronze.md](./guides/airbyte-s3-bronze.md).
+
+> **WARNING:** 버킷 `local`, `source`에서 객체를 지우면 Mac의 파일이 지워진다. 지우기 전에 필요한 파일을 복사한다.
+
+> **CAUTION:** 노드의 폴더 연결은 클러스터를 만들 때 정해진다. 다른 worktree의 `lakehouse/`를 쓰려면 그 worktree에서 클러스터를 다시 만든다.
+
+> **NOTE:** Mac 폴더는 xattr을 지원하지 않는다. 그래서 versitygw는 메타데이터를 PVC의 sidecar 폴더(`/mnt/meta`)에 쓴다.
+
 ## 3. 접속
 
 `*.localhost` 이름은 이 Mac(`127.0.0.1`)을 가리킨다. `/etc/hosts`와 Docker 설정을 바꾸지 않아도 브라우저, curl, docker에서 열린다.
@@ -56,6 +73,7 @@ helmfile -f airbyte/helmfile.yaml.gotmpl destroy
 |---|---|---|
 | `http://airbyte.localhost` | Airbyte | `local.secret.yaml`의 `airbyte.admin` |
 | `http://s3.localhost` | S3 API (path-style) | `s3.accessKey` / `s3.secretKey` |
+| `http://s3.localhost/ui` | S3 웹 화면 (버킷, 파일 목록) | `s3.accessKey` / `s3.secretKey` |
 | `http://registry.localhost:5000` | zot UI, 이미지 push (Registry Address) | `registry.admin` 또는 `registry.puller` |
 
 다른 기기(휴대폰, 다른 PC)에서는 Mac의 Orca 브라우저 탭에서 위 주소를 열고, 그 기기의 Orca로 탭을 본다. 클러스터 포트는 Mac의 `127.0.0.1`에만 열려 있다(ADR 0002).
@@ -87,7 +105,7 @@ Airbyte에는 같은 이름으로 등록한다: `registry.localhost:5000/airbyte
 ./kind/delete.sh
 ```
 
-> **WARNING:** 클러스터를 지우면 PVC 데이터(S3 객체, Airbyte DB, 레지스트리 이미지)가 모두 없어진다.
+> **WARNING:** 클러스터를 지우면 PVC 데이터(버킷 `airbyte`, Airbyte DB, 레지스트리 이미지)가 모두 없어진다. 버킷 `local`, `source`의 파일은 Mac 폴더에 남는다.
 
 ## 폴더 구조
 
