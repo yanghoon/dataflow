@@ -1,0 +1,14 @@
+# Values of the `kestra` group that local.yaml and local.secret.yaml do not have yet (ADR gitops/0004).
+# To change one, add the same key to environments/local.secret.yaml (it wins over this file).
+kestra:
+  url: http://kestra.localhost/
+  # Internal storage bucket (made by the kestra-s3 release).
+  bucket: kestra
+  # basic-auth. Kestra rules: email, 8+ chars with upper, lower and digit.
+  admin:
+    username: admin@dataflow.local
+    password: Admin1234
+  # DuckDB image pushed by duckdb/push.sh.
+  duckdbImage: duckdb-dist:2.0.0
+  # Bucket that the transform reads and writes (DATA_ROOT).
+  dataRoot: s3://local

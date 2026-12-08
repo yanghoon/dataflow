@@ -1,0 +1,115 @@
+# kestra/kestra 2.0.9: standalone Pod, PostgreSQL repository/queue, S3 internal storage (ADR gitops/0004).
+# In-cluster: http://kestra.kestra.svc.cluster.local:8080. Browser: http://kestra.localhost.
+fullnameOverride: kestra
+
+image:
+  repository: kestra/kestra
+  tag: v2.0.9   # full image (all plugins)
+
+imagePullSecrets:
+  - name: registry-pull   # initContainer image from the Registry Address
+
+deployments:
+  standalone:
+    enabled: true
+    dind:
+      enabled: false   # flows use the Process task runner
+dind:
+  enabled: false
+
+common:
+  # Restart the Pod when the configuration changes (so basic-auth follows the values).
+  configmapReloader:
+    enabled: true
+  # The full image is about 5GB. A cold pull can pass the 600s default.
+  progressDeadlineSeconds: 1800
+  startupProbe:
+    httpGet:
+      path: /health
+      port: management
+    periodSeconds: 5
+    timeoutSeconds: 3
+    failureThreshold: 120   # 10 min: DB migrations on the first start
+  resources:
+    requests:
+      cpu: 200m
+      memory: 1Gi
+    limits:
+      memory: 3Gi
+  jvm:
+    extraOpts: "-XX:MaxRAMPercentage=60"
+  # Root, like the compose stack: DuckDB reads extensions from /root/.duckdb/extensions.
+  securityContext:
+    runAsUser: 0
+    runAsGroup: 0
+
+  # DuckDB CLI and extensions: copy dist/ from the image to emptyDirs.
+  initContainers:
+    - name: duckdb-dist
+      image: {{ printf "%s/kestra/%s" .Values.registry.address .Values.kestra.duckdbImage | quote }}
+      imagePullPolicy: IfNotPresent
+      command: ["/bin/sh", "-ec", "cp -a /dist/bin/. /opt/duckdb/ && cp -a /dist/extensions/. /duckdb-ext/"]
+      volumeMounts:
+        - {name: duckdb-bin, mountPath: /opt/duckdb}
+        - {name: duckdb-ext, mountPath: /duckdb-ext}
+  extraVolumes:
+    - {name: duckdb-bin, emptyDir: {}}
+    - {name: duckdb-ext, emptyDir: {}}
+  extraVolumeMounts:
+    - {name: duckdb-bin, mountPath: /opt/duckdb, readOnly: true}
+    - {name: duckdb-ext, mountPath: /root/.duckdb/extensions, readOnly: true}
+
+  extraEnv:
+    - name: KESTRA_DB_USERNAME
+      valueFrom:
+        secretKeyRef: {name: kestra-db-app, key: username}
+    - name: KESTRA_DB_PASSWORD
+      valueFrom:
+        secretKeyRef: {name: kestra-db-app, key: password}
+    - name: KESTRA_S3_ACCESS_KEY
+      valueFrom:
+        secretKeyRef: {name: kestra-secrets, key: S3_ACCESS_KEY}
+    - name: KESTRA_S3_SECRET_KEY
+      valueFrom:
+        secretKeyRef: {name: kestra-secrets, key: S3_SECRET_KEY}
+    - name: KESTRA_ADMIN_USERNAME
+      valueFrom:
+        secretKeyRef: {name: kestra-secrets, key: ADMIN_USERNAME}
+    - name: KESTRA_ADMIN_PASSWORD
+      valueFrom:
+        secretKeyRef: {name: kestra-secrets, key: ADMIN_PASSWORD}
+
+# Secret values come from the env above (Micronaut ${...}), so the ConfigMap has none.
+# The checksum line restarts the Pod when a secret value in the values files changes.
+configurations:
+  application:
+    datasources:
+      postgres:
+        url: jdbc:postgresql://kestra-db-rw.kestra.svc.cluster.local:5432/kestra
+        driver-class-name: org.postgresql.Driver
+        username: ${KESTRA_DB_USERNAME}
+        password: ${KESTRA_DB_PASSWORD}
+    kestra:
+      url: {{ .Values.kestra.url | quote }}
+      repository:
+        type: postgres
+      queue:
+        type: postgres
+      storage:
+        type: s3
+        s3:
+          endpoint: http://s3.s3.svc.cluster.local:7070
+          region: us-east-1
+          bucket: {{ .Values.kestra.bucket | quote }}
+          accessKey: ${KESTRA_S3_ACCESS_KEY}
+          secretKey: ${KESTRA_S3_SECRET_KEY}
+          forcePathStyle: true
+      server:
+        basic-auth:
+          username: ${KESTRA_ADMIN_USERNAME}
+          password: ${KESTRA_ADMIN_PASSWORD}
+      tutorial-flows:
+        enabled: false
+    # Not read by Kestra. Changes when a secret value changes, so the reloader restarts the Pod.
+    dataflow:
+      secrets-checksum: {{ list .Values.kestra.admin .Values.s3 | toJson | sha256sum | trunc 16 | quote }}

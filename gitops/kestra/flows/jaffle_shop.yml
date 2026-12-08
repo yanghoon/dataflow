@@ -1,0 +1,37 @@
+# jaffle_shop Lakehouse 변환(클러스터용, ADR gitops/0004). 실행 로직은 공통 흐름 pipeline 에 있다.
+# 새 System Type 은 이 파일을 복사해 파일 이름, id, system_type, env 만 바꾼다.
+id: jaffle_shop
+namespace: dataflow.transform
+
+inputs:
+  - id: files
+    type: STRING
+    defaults: "*.sql"
+    description: "pipeline/jaffle_shop/ 안에서 고를 SQL 와일드카드. 예: 2*.sql(실버만)"
+
+# 겹치면 기다린다
+concurrency:
+  limit: 1
+  behavior: QUEUE
+
+tasks:
+  - id: pipeline
+    type: io.kestra.plugin.core.flow.Subflow
+    namespace: dataflow.transform
+    flowId: pipeline
+    wait: true
+    transmitFailed: true
+    inputs:
+      system_type: jaffle_shop
+      files: "{{ inputs.files ?? '*.sql' }}"   # 스케줄 실행에서는 기본값을 쓴다
+      # KEY=VALUE 줄(따옴표 없이). 모두 주석이면 config/lakehouse.env 값을 쓴다
+      env: |
+        # DATA_ROOT=s3://local
+        # INIT_FILES=_init/base.sql _init/s3.sql
+
+# 스케줄은 필요할 때 주석을 푼다(아래는 매일 KST 03:00)
+# triggers:
+#   - id: daily
+#     type: io.kestra.plugin.core.trigger.Schedule
+#     cron: "0 3 * * *"
+#     timezone: Asia/Seoul

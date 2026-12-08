@@ -1,0 +1,25 @@
+# cnpg/cluster: Kestra External Database (ADR gitops/0004).
+# Service: kestra-db-rw.kestra.svc:5432, Secret: kestra-db-app.
+fullnameOverride: kestra-db
+
+type: postgresql
+mode: standalone
+version:
+  postgresql: "16"
+
+cluster:
+  instances: 1
+  enablePDB: false
+  enableSuperuserAccess: false
+  storage:
+    size: 5Gi
+    storageClass: {{ .Values.storageClass | quote }}
+  resources:
+    requests:
+      cpu: 50m
+      memory: 256Mi
+    limits:
+      memory: 1Gi
+  initdb:
+    database: kestra
+    owner: kestra

@@ -1,0 +1,79 @@
+# Component Group `kestra`: Kestra External Database (CNPG), internal storage bucket, and Kestra
+# (ADR gitops/0004). Needs only the `common` group (CNPG operator, S3, registry, Gateway).
+#
+# Not in the root helmfile.yaml yet. Install it alone, from gitops/:
+#   ./kestra/duckdb/push.sh                         # once: DuckDB image to the Local Registry
+#   helmfile -f kestra/helmfile.yaml.gotmpl sync    # kestra-route postsync runs kestra/deploy.sh
+environments:
+  default:
+    values:
+      - ../environments/local.yaml
+      # Defaults for this group. local.secret.yaml (next) overrides them when it has the key.
+      - defaults.yaml
+      - ../environments/local.secret.yaml
+---
+repositories:
+  - name: cnpg
+    url: https://cloudnative-pg.github.io/charts
+  - name: kestra
+    url: https://helm.kestra.io/
+
+helmDefaults:
+  wait: true
+  waitForJobs: true
+  timeout: 900
+  createNamespace: true
+
+releases:
+  # Kestra External Database. CNPG makes the Secret `kestra-db-app` that Kestra reads.
+  - name: kestra-db
+    namespace: kestra
+    chart: cnpg/cluster
+    version: 0.9.0
+    values:
+      - kestra-db/values.yaml.gotmpl
+    hooks:
+      # helm --wait does not track the Cluster CR.
+      - events: ["postsync"]
+        showlogs: true
+        command: kubectl
+        args: ["-n", "kestra", "wait", "--for=condition=Ready", "cluster/kestra-db", "--timeout=600s"]
+
+  # Image pull Secret for the Registry Address (`puller` account). Separate from the airbyte group.
+  - name: registry-pull
+    namespace: kestra
+    chart: ../charts/raw
+    values:
+      - registry-pull/values.yaml.gotmpl
+
+  # Secret `kestra-secrets` (S3 keys, basic-auth) and the Job that creates the bucket
+  # `kestra`. The bucket is made here because this group does not change common's values.
+  - name: kestra-s3
+    namespace: kestra
+    chart: ../charts/raw
+    values:
+      - kestra-s3/values.yaml.gotmpl
+
+  - name: kestra
+    namespace: kestra
+    chart: kestra/kestra
+    version: 2.0.9
+    values:
+      - kestra/values.yaml.gotmpl
+    needs:
+      - kestra/kestra-db
+      - kestra/registry-pull
+      - kestra/kestra-s3
+
+  - name: kestra-route
+    namespace: kestra
+    chart: ./kestra/manifests/route
+    needs:
+      - kestra/kestra
+    hooks:
+      # Upload flows and Namespace files (SQL, scripts, config/lakehouse.env) through
+      # http://kestra.localhost, so it runs after the route exists.
+      - events: ["postsync"]
+        showlogs: true
+        command: bash
+        args: ["./deploy.sh"]   # hooks run in this folder
