@@ -21,7 +21,7 @@ _Avoid_: infra, shared service, 공통 인프라
 _Avoid_: Containerd Direct Import, image load, kind load
 
 **Registry Address**:
-Local Registry Push에서 이미지를 올리고, 노드가 받고, Airbyte에 등록할 때 모두 쓰는 레지스트리 이름 하나. `registry.localhost:5000`.
+Local Registry Push에서 이미지를 올리고, 노드가 받고, Airbyte에 등록할 때 모두 쓰는 레지스트리 이름 하나. `registry.localhost:10500`.
 _Avoid_: Push Address, Pull Address(이름을 둘로 나누던 이전 방식)
 
 **Localhost Name**:

@@ -22,7 +22,7 @@
   brew install kind helm helmfile kustomize
   ```
 
-> **CAUTION:** 호스트 포트 `80`과 `5000`을 사용한다. macOS의 AirPlay Receiver가 `5000`을 사용하면 클러스터 생성이 실패한다. 이 경우 System Settings → General → AirDrop & Handoff에서 AirPlay Receiver를 끈다.
+> **CAUTION:** 호스트 포트 `80`과 `10500`을 사용한다. 다른 프로그램이 이 포트를 쓰면 클러스터 생성이 실패한다. `5000`은 다른 프로그램과 호스트 포트가 충돌하기 쉬워서 쓰지 않는다(ADR gitops/0003).
 
 ## 2. 설치
 
@@ -74,7 +74,7 @@ Airbyte로 버킷 `source`의 원본을 bronze에 적재하는 방법: [guides/a
 | `http://airbyte.localhost` | Airbyte | `local.secret.yaml`의 `airbyte.admin` |
 | `http://s3.localhost` | S3 API (path-style) | `s3.accessKey` / `s3.secretKey` |
 | `http://s3.localhost/ui` | S3 웹 화면 (버킷, 파일 목록) | `s3.accessKey` / `s3.secretKey` |
-| `http://registry.localhost:5000` | zot UI, 이미지 push (Registry Address) | `registry.admin` 또는 `registry.puller` |
+| `http://registry.localhost:10500` | zot UI, 이미지 push (Registry Address) | `registry.admin` 또는 `registry.puller` |
 
 다른 기기(휴대폰, 다른 PC)에서는 Mac의 Orca 브라우저 탭에서 위 주소를 열고, 그 기기의 Orca로 탭을 본다. 클러스터 포트는 Mac의 `127.0.0.1`에만 열려 있다(ADR 0002).
 
@@ -84,19 +84,19 @@ Airbyte로 버킷 `source`의 원본을 bronze에 적재하는 방법: [guides/a
 |---|---|
 | S3 | `http://s3.s3.svc.cluster.local:7070` |
 | Airbyte DB | `airbyte-db-rw.airbyte.svc.cluster.local:5432` (Secret `airbyte-db-app`) |
-| 레지스트리 (노드 containerd만) | `registry.localhost:5000` |
+| 레지스트리 (노드 containerd만) | `registry.localhost:10500` |
 
-> **CAUTION:** Pod 안에서 `*.localhost`는 그 Pod 자신을 가리킨다. Pod에서는 위 Service 주소를 쓴다. `registry.localhost:5000`은 노드 containerd가 이미지를 받을 때만 쓴다(`kind/create.sh`가 연결한다).
+> **CAUTION:** Pod 안에서 `*.localhost`는 그 Pod 자신을 가리킨다. Pod에서는 위 Service 주소를 쓴다. `registry.localhost:10500`은 노드 containerd가 이미지를 받을 때만 쓴다(`kind/create.sh`가 연결한다).
 
 ## 4. 커스텀 커넥터 이미지 배포 (Local Registry Push)
 
 ```bash
-docker login registry.localhost:5000 -u admin
-docker tag <image> registry.localhost:5000/airbyte/<name>:<tag>
-docker push registry.localhost:5000/airbyte/<name>:<tag>
+docker login registry.localhost:10500 -u admin
+docker tag <image> registry.localhost:10500/airbyte/<name>:<tag>
+docker push registry.localhost:10500/airbyte/<name>:<tag>
 ```
 
-Airbyte에는 같은 이름으로 등록한다: `registry.localhost:5000/airbyte/<name>`, 태그 `<tag>`.
+Airbyte에는 같은 이름으로 등록한다: `registry.localhost:10500/airbyte/<name>`, 태그 `<tag>`.
 예: `airbyte/connectors/source-gerrit/deploy_local.sh`.
 
 ## 5. 삭제

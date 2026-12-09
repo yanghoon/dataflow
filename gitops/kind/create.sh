@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # Create the Local Cluster `dataflow` and map the Registry Address
-# `registry.localhost:5000` to the in-cluster registry (ADR gitops/0003).
+# `registry.localhost:10500` to the in-cluster registry (ADR gitops/0003).
 # On this Mac the name already resolves to 127.0.0.1 -> kind -> zot.
 # On the node it would resolve to the node itself, so containerd maps it here.
 set -euo pipefail
 
 CLUSTER_NAME="dataflow"
 NODE="${CLUSTER_NAME}-control-plane"
-REGISTRY_ADDRESS="registry.localhost:5000"
+REGISTRY_ADDRESS="registry.localhost:10500"
 REGISTRY_ENDPOINT="http://${NODE}:30500"
 DIR="$(cd "$(dirname "$0")" && pwd)"
 LAKEHOUSE_DIR="$(cd "${DIR}/../../lakehouse" && pwd)"

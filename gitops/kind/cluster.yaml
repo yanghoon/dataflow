@@ -12,9 +12,9 @@ nodes:
         hostPort: 80
         listenAddress: 127.0.0.1
         protocol: TCP
-      # Registry Address (ADR gitops/0003): registry.localhost:5000 -> zot NodePort
+      # Registry Address (ADR gitops/0003): registry.localhost:10500 -> zot NodePort
       - containerPort: 30500
-        hostPort: 5000
+        hostPort: 10500
         listenAddress: 127.0.0.1
         protocol: TCP
     # Lakehouse folders -> node. The s3 release mounts them as buckets

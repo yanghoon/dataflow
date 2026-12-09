@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Build the connector image and push it to the Local Cluster registry
 # (Local Registry Push, ADR gitops/0003).
-# The Registry Address registry.localhost:5000 is the same for push and for
-# the Airbyte UI. Before the first push: docker login registry.localhost:5000 -u admin
+# The Registry Address registry.localhost:10500 is the same for push and for
+# the Airbyte UI. Before the first push: docker login registry.localhost:10500 -u admin
 set -euo pipefail
 
-REGISTRY_ADDRESS="${REGISTRY_ADDRESS:-registry.localhost:5000}"
+REGISTRY_ADDRESS="${REGISTRY_ADDRESS:-registry.localhost:10500}"
 REPOSITORY="airbyte/source-gerrit-custom"
 TAG="${TAG:-0.0.1}"
 

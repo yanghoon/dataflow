@@ -4,7 +4,7 @@ storageClass: standard   # kind default (rancher local-path)
 registry:
   # Registry Address (ADR gitops/0003): push from this Mac, pull on the node,
   # and the name to register in Airbyte.
-  address: registry.localhost:5000
+  address: registry.localhost:10500
 
 s3:
   # Buckets that the s3 postsync Job creates.
