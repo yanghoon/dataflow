@@ -2,17 +2,15 @@
 # Upload flows and Namespace files to Kestra namespace `dataflow.transform` (ADR gitops/0004).
 #   flows/*.yml                 -> flows (create or update)
 #   lakehouse/pipeline/         -> Namespace files pipeline/ (replaced; dot files are skipped)
-#   config/lakehouse.env        -> Namespace file made from the Secret `kestra-secrets` and the values below
+#   config/lakehouse.env        -> Namespace file, copied from the Secret `kestra-secrets` key `lakehouse.env`
+#                                  (kestra.lakehouse values: Lakehouse S3, separate from internal storage)
 # The kestra-route release runs this after sync. Run it again after you change SQL or flows:
 #   ./kestra/deploy.sh
 # It uses the Kestra REST API with curl (kestractl is not needed). The cluster does not access Git.
 #
 # Environment (defaults are for the Local Cluster):
 #   KESTRA_URL      http://kestra.localhost
-#   K8S_NAMESPACE   kestra           (Secret kestra-secrets: S3 keys, basic-auth)
-#   DATA_ROOT       s3://local
-#   SOURCE_ROOT     s3://source
-#   S3_ENDPOINT     http://s3.s3.svc.cluster.local:7070
+#   K8S_NAMESPACE   kestra           (Secret kestra-secrets: basic-auth, lakehouse.env)
 set -euo pipefail
 
 DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -26,11 +24,9 @@ TENANT="main"
 API="${KESTRA_URL%/}/api/v1/${TENANT}"
 
 secret() {
-  kubectl -n "${K8S_NAMESPACE}" get secret kestra-secrets -o "jsonpath={.data.$1}" | base64 -d
+  kubectl -n "${K8S_NAMESPACE}" get secret kestra-secrets -o "jsonpath={.data.${1//./\\.}}" | base64 -d
 }
 AUTH="$(secret ADMIN_USERNAME):$(secret ADMIN_PASSWORD)"
-S3_ACCESS_KEY="$(secret S3_ACCESS_KEY)"
-S3_SECRET_KEY="$(secret S3_SECRET_KEY)"
 
 # curl with basic-auth. Fails on HTTP >= 400 and prints the body.
 api() {
@@ -71,18 +67,8 @@ echo "  ${count} files"
 echo "Namespace file: ${NS} config/lakehouse.env"
 envfile="$(mktemp)"
 trap 'rm -f "${envfile}"' EXIT
-cat > "${envfile}" <<ENV
-# Made by gitops/kestra/deploy.sh. Do not edit in the UI: the next deploy replaces it.
-DATA_ROOT=${DATA_ROOT:-s3://local}
-SOURCE_ROOT=${SOURCE_ROOT:-s3://source}
-INIT_FILES=_init/base.sql _init/s3.sql
-S3_ENDPOINT=${S3_ENDPOINT:-http://s3.s3.svc.cluster.local:7070}
-S3_ACCESS_KEY_ID=${S3_ACCESS_KEY}
-S3_SECRET_KEY_ID=${S3_SECRET_KEY}
-S3_REGION=us-east-1
-S3_URL_STYLE=path
-S3_USE_SSL=false
-ENV
+secret lakehouse.env > "${envfile}"
+[ -s "${envfile}" ] || { echo "Secret kestra-secrets has no lakehouse.env. Sync the kestra-s3 release." >&2; exit 1; }
 api -X POST "${API}/namespaces/${NS}/files?path=/config/lakehouse.env" -F "fileContent=@${envfile};filename=lakehouse.env"
 
 # 4. Flows: pipeline first (jaffle_shop calls it)

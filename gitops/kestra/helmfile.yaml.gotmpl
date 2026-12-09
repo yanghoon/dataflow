@@ -1,7 +1,7 @@
 # Component Group `kestra`: Kestra External Database (CNPG), internal storage bucket, and Kestra
 # (ADR gitops/0004). Needs only the `common` group (CNPG operator, S3, registry, Gateway).
 #
-# Not in the root helmfile.yaml yet. Install it alone, from gitops/:
+# Not in the root helmfile.yaml: independent of the airbyte group. Install it alone, from gitops/:
 #   ./kestra/duckdb/push.sh                         # once: DuckDB image to the Local Registry
 #   helmfile -f kestra/helmfile.yaml.gotmpl sync    # kestra-route postsync runs kestra/deploy.sh
 environments:

@@ -1,4 +1,4 @@
-# kestra/kestra 2.0.9: standalone Pod, PostgreSQL repository/queue, S3 internal storage (ADR gitops/0004).
+# kestra/kestra 2.0.9: standalone Pod, PostgreSQL repository/queue, S3 internal storage (kestra.storage) (ADR gitops/0004).
 # In-cluster: http://kestra.kestra.svc.cluster.local:8080. Browser: http://kestra.localhost.
 fullnameOverride: kestra
 
@@ -66,12 +66,13 @@ common:
     - name: KESTRA_DB_PASSWORD
       valueFrom:
         secretKeyRef: {name: kestra-db-app, key: password}
-    - name: KESTRA_S3_ACCESS_KEY
+    # Internal storage keys (kestra.storage). Lakehouse keys are not given to the Kestra process.
+    - name: KESTRA_STORAGE_ACCESS_KEY
       valueFrom:
-        secretKeyRef: {name: kestra-secrets, key: S3_ACCESS_KEY}
-    - name: KESTRA_S3_SECRET_KEY
+        secretKeyRef: {name: kestra-secrets, key: STORAGE_ACCESS_KEY}
+    - name: KESTRA_STORAGE_SECRET_KEY
       valueFrom:
-        secretKeyRef: {name: kestra-secrets, key: S3_SECRET_KEY}
+        secretKeyRef: {name: kestra-secrets, key: STORAGE_SECRET_KEY}
     - name: KESTRA_ADMIN_USERNAME
       valueFrom:
         secretKeyRef: {name: kestra-secrets, key: ADMIN_USERNAME}
@@ -98,11 +99,11 @@ configurations:
       storage:
         type: s3
         s3:
-          endpoint: http://s3.s3.svc.cluster.local:7070
-          region: us-east-1
-          bucket: {{ .Values.kestra.bucket | quote }}
-          accessKey: ${KESTRA_S3_ACCESS_KEY}
-          secretKey: ${KESTRA_S3_SECRET_KEY}
+          endpoint: {{ .Values.kestra.storage.endpoint | quote }}
+          region: {{ .Values.kestra.storage.region | quote }}
+          bucket: {{ .Values.kestra.storage.bucket | quote }}
+          accessKey: ${KESTRA_STORAGE_ACCESS_KEY}
+          secretKey: ${KESTRA_STORAGE_SECRET_KEY}
           forcePathStyle: true
       server:
         basic-auth:
@@ -112,4 +113,4 @@ configurations:
         enabled: false
     # Not read by Kestra. Changes when a secret value changes, so the reloader restarts the Pod.
     dataflow:
-      secrets-checksum: {{ list .Values.kestra.admin .Values.s3 | toJson | sha256sum | trunc 16 | quote }}
+      secrets-checksum: {{ list .Values.kestra.admin .Values.kestra.storage .Values.s3 | toJson | sha256sum | trunc 16 | quote }}

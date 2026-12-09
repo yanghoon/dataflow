@@ -1,28 +1,50 @@
 # Component Group `kestra`
 
 Kestra 2.0.9 with the Lakehouse transform (ADR gitops/0004). Needs only the `common` group.
-This group is not in the root `helmfile.yaml` yet. Run the commands below from `gitops/`.
+This group is not in the root `helmfile.yaml`: it does not depend on `airbyte`, so install it alone. Run the commands below from `gitops/`.
 
 | release | content |
 |---|---|
 | `kestra-db` | Kestra External Database (CNPG, PostgreSQL 16). Secret `kestra-db-app` |
 | `registry-pull` | pull Secret for the Registry Address (`puller` account) |
-| `kestra-s3` | Secret `kestra-secrets` (S3 keys, basic-auth) and the Job that creates bucket `kestra` |
+| `kestra-s3` | Secret `kestra-secrets` (internal storage keys, basic-auth, `lakehouse.env`) and the Job that creates bucket `kestra` |
 | `kestra` | standalone Pod. Repository/queue: PostgreSQL. Internal storage: S3 bucket `kestra` |
 | `kestra-route` | `http://kestra.localhost`. Its postsync hook runs `deploy.sh` |
 
 ## 1. Install
 
 ```bash
-docker login registry.localhost:5000 -u admin    # once
+docker login registry.localhost:10500 -u admin    # once
 ./kestra/duckdb/push.sh                          # 1. DuckDB CLI + extensions image (Local Registry Push)
 helmfile -f kestra/helmfile.yaml.gotmpl sync     # 2. install; then deploy.sh uploads SQL and flows
 ```
 
-> **CAUTION:** If macOS AirPlay Receiver uses port `5000`, `registry.localhost:5000` gets `403 Forbidden`. Turn off AirPlay Receiver, or push through `127.0.0.1:5000` (same registry):
-> `docker login 127.0.0.1:5000 -u admin && REGISTRY=127.0.0.1:5000 ./kestra/duckdb/push.sh`
-
 > **NOTE:** The first start pulls the full Kestra image (about 5GB). It can take more than 10 minutes.
+
+### Two S3 connections
+
+Kestra uses two S3 connections. They can be different servers, buckets and keys. Set them in `defaults.yaml`, or add the same keys to `environments/local.secret.yaml` (it wins).
+
+| values | used by | default |
+|---|---|---|
+| `kestra.storage.*` | Kestra internal storage (execution files, Namespace files) | `common` S3, bucket `kestra` |
+| `kestra.lakehouse.*` | DuckDB: bronze, silver, gold (`config/lakehouse.env`) | `common` S3, `s3://local` |
+
+An empty `accessKey`/`secretKey` uses the `common` keys (`s3.accessKey`, `s3.secretKey`). If you do not own the internal storage S3, set `kestra.storage.createBucket: false` and create the bucket first.
+
+Example: bronze on another S3.
+
+```yaml
+# environments/local.secret.yaml
+kestra:
+  lakehouse:
+    endpoint: http://minio.example.internal:9000
+    dataRoot: s3://lake
+    accessKey: <key>
+    secretKey: <secret>
+```
+
+Then run `helmfile -f kestra/helmfile.yaml.gotmpl sync` (it runs `deploy.sh`).
 
 ## 2. Change SQL or flows
 
@@ -36,9 +58,9 @@ helmfile -f kestra/helmfile.yaml.gotmpl sync     # 2. install; then deploy.sh up
 |---|---|
 | `kestra/flows/*.yml` | flows `pipeline`, `jaffle_shop` |
 | `lakehouse/pipeline/` (no dot files) | Namespace files `pipeline/` (replaced) |
-| Secret `kestra-secrets` + defaults | Namespace file `config/lakehouse.env` (`DATA_ROOT=s3://local`, `SOURCE_ROOT=s3://source`, `S3_*`) |
+| Secret `kestra-secrets` key `lakehouse.env` (`kestra.lakehouse.*`) | Namespace file `config/lakehouse.env` (`DATA_ROOT`, `SOURCE_ROOT`, `S3_*`) |
 
-> **WARNING:** `config/lakehouse.env` has the S3 keys. Everyone who can log in to Kestra can read them.
+> **WARNING:** `config/lakehouse.env` has the Lakehouse S3 keys. Everyone who can log in to Kestra can read them.
 
 ## 3. Run
 
@@ -53,7 +75,7 @@ Flow `dataflow.transform.jaffle_shop`, input `files`:
 | `2*.sql` | silver only |
 | `_sample/01_bronze.sql 2*.sql` | sample bronze from bucket `source`, then silver (local test only) |
 
-Silver and gold are written to bucket `local` = Mac folder `lakehouse/s3-local/`.
+With the defaults, silver and gold are written to bucket `local` = Mac folder `lakehouse/s3-local/`.
 
 ## 4. Delete
 

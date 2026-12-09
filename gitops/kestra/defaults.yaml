@@ -2,13 +2,33 @@
 # To change one, add the same key to environments/local.secret.yaml (it wins over this file).
 kestra:
   url: http://kestra.localhost/
-  # Internal storage bucket (made by the kestra-s3 release).
-  bucket: kestra
   # basic-auth. Kestra rules: email, 8+ chars with upper, lower and digit.
   admin:
     username: admin@dataflow.local
     password: Admin1234
   # DuckDB image pushed by duckdb/push.sh.
   duckdbImage: duckdb-dist:2.0.0
-  # Bucket that the transform reads and writes (DATA_ROOT).
-  dataRoot: s3://local
+
+  # Two S3 connections. They can be different servers with different keys.
+  # An empty accessKey/secretKey uses the common group's keys (s3.accessKey, s3.secretKey).
+
+  # 1. Kestra internal storage (execution files, Namespace files). Kestra reads and writes it.
+  storage:
+    endpoint: http://s3.s3.svc.cluster.local:7070
+    region: us-east-1
+    bucket: kestra
+    createBucket: true   # false: the bucket must exist (for example, an S3 you do not own)
+    accessKey: ""
+    secretKey: ""
+
+  # 2. Lakehouse data (bronze, silver, gold). DuckDB reads and writes it.
+  #    deploy.sh puts these values in the Namespace file config/lakehouse.env.
+  lakehouse:
+    endpoint: http://s3.s3.svc.cluster.local:7070
+    region: us-east-1
+    urlStyle: path
+    useSsl: false
+    dataRoot: s3://local      # DATA_ROOT: bronze/, silver/, gold/ are under it
+    sourceRoot: s3://source   # SOURCE_ROOT: sample source (_sample/ SQL only)
+    accessKey: ""
+    secretKey: ""

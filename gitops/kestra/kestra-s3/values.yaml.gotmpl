@@ -1,5 +1,8 @@
 # Secret `kestra-secrets` and the Job that creates the internal storage bucket.
+# Internal storage (kestra.storage) and Lakehouse data (kestra.lakehouse) are separate S3 connections.
 # The Job runs after each install/upgrade. PUT on an existing bucket returns 409, which is accepted.
+{{- $st := .Values.kestra.storage }}
+{{- $lh := .Values.kestra.lakehouse }}
 resources:
   - apiVersion: v1
     kind: Secret
@@ -7,10 +10,23 @@ resources:
       name: kestra-secrets
     type: Opaque
     stringData:
-      S3_ACCESS_KEY: {{ .Values.s3.accessKey | quote }}
-      S3_SECRET_KEY: {{ .Values.s3.secretKey | quote }}
+      STORAGE_ACCESS_KEY: {{ $st.accessKey | default .Values.s3.accessKey | quote }}
+      STORAGE_SECRET_KEY: {{ $st.secretKey | default .Values.s3.secretKey | quote }}
       ADMIN_USERNAME: {{ .Values.kestra.admin.username | quote }}
       ADMIN_PASSWORD: {{ .Values.kestra.admin.password | quote }}
+      # deploy.sh uploads this as the Namespace file config/lakehouse.env.
+      lakehouse.env: |
+        # Made from kestra.lakehouse values (gitops/kestra). Do not edit in the UI: the next deploy.sh replaces it.
+        DATA_ROOT={{ $lh.dataRoot }}
+        SOURCE_ROOT={{ $lh.sourceRoot }}
+        INIT_FILES=_init/base.sql _init/s3.sql
+        S3_ENDPOINT={{ $lh.endpoint }}
+        S3_ACCESS_KEY_ID={{ $lh.accessKey | default .Values.s3.accessKey }}
+        S3_SECRET_KEY_ID={{ $lh.secretKey | default .Values.s3.secretKey }}
+        S3_REGION={{ $lh.region }}
+        S3_URL_STYLE={{ $lh.urlStyle }}
+        S3_USE_SSL={{ $lh.useSsl }}
+{{- if $st.createBucket }}
   - apiVersion: batch/v1
     kind: Job
     metadata:
@@ -28,21 +44,23 @@ resources:
               image: docker.io/curlimages/curl:8.17.0
               env:
                 - name: ENDPOINT
-                  value: http://s3.s3.svc.cluster.local:7070
+                  value: {{ $st.endpoint | quote }}
+                - name: REGION
+                  value: {{ $st.region | quote }}
                 - name: BUCKET
-                  value: {{ .Values.kestra.bucket | quote }}
+                  value: {{ $st.bucket | quote }}
                 - name: AWS_ACCESS_KEY_ID
                   valueFrom:
-                    secretKeyRef: {name: kestra-secrets, key: S3_ACCESS_KEY}
+                    secretKeyRef: {name: kestra-secrets, key: STORAGE_ACCESS_KEY}
                 - name: AWS_SECRET_ACCESS_KEY
                   valueFrom:
-                    secretKeyRef: {name: kestra-secrets, key: S3_SECRET_KEY}
+                    secretKeyRef: {name: kestra-secrets, key: STORAGE_SECRET_KEY}
               command:
                 - /bin/sh
                 - -ec
                 - |
                   code=$(curl -s -o /tmp/out -w '%{http_code}' -X PUT \
-                    --aws-sigv4 "aws:amz:us-east-1:s3" \
+                    --aws-sigv4 "aws:amz:$REGION:s3" \
                     --user "$AWS_ACCESS_KEY_ID:$AWS_SECRET_ACCESS_KEY" \
                     "$ENDPOINT/$BUCKET")
                   case "$code" in
@@ -50,3 +68,4 @@ resources:
                     409) echo "exists  $BUCKET" ;;
                     *) echo "failed  $BUCKET: HTTP $code"; cat /tmp/out; exit 1 ;;
                   esac
+{{- end }}
